@@ -3168,6 +3168,10 @@
           }
           if (statsAbilitiesBlock) statsAbilitiesBlock.style.display = focused ? 'none' : '';
         };
+        // Même correctif que #inventoryResetBtn : sans preventDefault() sur pointerdown, l'appui
+        // sur la croix retire d'abord le focus du champ, la croix repasse en pointer-events:none et
+        // le clic se perd. L'action reset-stats-view fait elle-même le blur().
+        if (statsResetBtn) statsResetBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); });
         updateStatsFocusUI();
         statsSearchInput.addEventListener('focus', updateStatsFocusUI);
         statsSearchInput.addEventListener('blur', updateStatsFocusUI);

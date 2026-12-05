@@ -327,8 +327,8 @@ réécriture complète de `innerHTML` à chaque changement (pas de diffing, pas 
      ligne. Au focus, le badge Or et le bouton "+ Ajouter un objet" sont masqués et la croix
      `#inventoryResetBtn` apparaît. La croix reçoit un `preventDefault()` sur `pointerdown` : sans
      lui, l'appui retire le focus du champ avant le clic, la croix repasse en `pointer-events:none`
-     et le clic se perd (constaté en test automatisé ; le même défaut existe probablement sur
-     `#statsResetBtn`/`#grimoireResetBtn`, non corrigés à ce jour). Ne jamais remettre
+     et le clic se perd (constaté en test automatisé ; même correctif appliqué à `#statsResetBtn`
+     de la page Personnage, `#grimoireResetBtn` reste à corriger). Ne jamais remettre
      `#inventoryAddBtn.style.display` à `''` : ça efface le `display:flex` inline et décentre le
      libellé — utiliser `'flex'`.
    - **Modales** (gabarit commun `renderInventoryOverlay()`, fond sombre + carte 340px max, pas de
@@ -1202,10 +1202,9 @@ toute nouvelle machine doit utiliser le nouveau nom ci-dessus.
 - Sac/inventaire, évolutions écartées de la première version : objets équipés/harmonisés (3 max
   en D&D 5e), poids et charge maximale, objets à charges rechargés via la modale Repos, affichage
   de consommables dans le Tracker, édition de l'inventaire depuis l'outil admin.
-- Croix de réinitialisation de la recherche des pages Personnage (`#statsResetBtn`) et Grimoire
-  (`#grimoireResetBtn`) : probablement inopérante (même défaut que celui corrigé sur
-  `#inventoryResetBtn`, voir section Sac), à confirmer sur appareil réel puis corriger de la même
-  façon.
+- Croix de réinitialisation de la recherche du Grimoire (`#grimoireResetBtn`) : inopérante en test
+  automatisé (souris et tactile), même défaut que celui corrigé sur `#inventoryResetBtn` et
+  `#statsResetBtn` (décembre 2026) — appliquer le même `preventDefault()` sur `pointerdown`.
 - Génération d'un `.apk` installable : voie recommandée — passer l'URL GitHub Pages dans
   PWABuilder.com pour générer un APK signé sans installer Android Studio.
 
