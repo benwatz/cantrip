@@ -1348,10 +1348,13 @@
     var scrollTop = prevScroller ? prevScroller.scrollTop : 0;
     var focusedSearchId = document.activeElement && (document.activeElement.id === 'statsSearchInput' || document.activeElement.id === 'codexSearchInput' || document.activeElement.id === 'grimoireSearchInput' || document.activeElement.id === 'inventorySearchInput')
       ? document.activeElement.id : null;
+    // Ajouter/Modifier un objet du Sac occupe tout l'écran (barre de navigation masquée) plutôt
+    // qu'une popup, jugée trop petite une fois le clavier virtuel ouvert.
+    var inventoryEditScreen = ui.view === 'inventory' && !!ui.inventoryEdit;
     app.innerHTML =
       '<div style="display:flex;flex-direction:column;height:100%">' +
-        '<div style="flex:1;min-height:0;display:flex;flex-direction:column">' + renderPage() + '</div>' +
-        renderBottomNav() +
+        '<div style="flex:1;min-height:0;display:flex;flex-direction:column">' + (inventoryEditScreen ? renderInventoryEditScreen() : renderPage()) + '</div>' +
+        (inventoryEditScreen ? '' : renderBottomNav()) +
       '</div>';
     if (ui.shortRestOpen) {
       app.insertAdjacentHTML('beforeend', renderShortRestModal());
@@ -1361,9 +1364,6 @@
     }
     if (ui.inventoryDetail) {
       app.insertAdjacentHTML('beforeend', renderInventoryDetailModal());
-    }
-    if (ui.inventoryEdit) {
-      app.insertAdjacentHTML('beforeend', renderInventoryEditModal());
     }
     if (ui.inventoryDeleteConfirm) {
       app.insertAdjacentHTML('beforeend', renderInventoryDeleteModal());
@@ -2772,7 +2772,7 @@
         '</div>' +
         '<input id="inventorySearchInput" type="text" value="' + escapeHtml(search) + '" placeholder="Rechercher" style="flex:none;height:52px;background:var(--bg-card);border:1px solid rgba(var(--border-tint),0.24);border-radius:10px;color:var(--text-main);font-size:16px;padding:0 16px;box-sizing:border-box"/>' +
         '<div data-scroll-root style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px">' + bodyHtml + '</div>' +
-        '<div id="inventoryAddBtn" data-action="open-inventory-add" class="font-cinzel" style="flex:none;height:48px;border-radius:10px;border:1.5px dashed rgba(var(--border-tint),0.55);color:var(--text-gold);font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none">+ Ajouter un objet</div>' +
+        '<div id="inventoryAddBtn" data-action="open-inventory-add" class="font-cinzel" style="flex:none;height:48px;border-radius:10px;background:var(--border-strong);border:1px solid rgba(var(--border-tint),0.34);color:var(--ink-bright);font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none">+ Ajouter un objet</div>' +
         '<div id="inventoryResetBtn" data-action="reset-inventory-search" style="position:absolute;top:0;right:0;width:36px;height:36px;border-radius:8px;background:var(--bg-card);border:1px solid rgba(var(--border-tint),0.24);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-main);opacity:0;pointer-events:none;transition:opacity 150ms ease-out;z-index:5">' + iconClose() + '</div>' +
       '</div>'
     );
@@ -2816,41 +2816,49 @@
       '</div>');
   }
 
-  // Modale Ajouter (ui.inventoryEdit.id === null) / Modifier un objet. Les champs texte écrivent
-  // dans ui.inventoryEdit sans render() (listeners 'input' dans bindEvents) ; quantité et
-  // catégorie passent par des actions qui re-rendent la modale.
-  function renderInventoryEditModal() {
+  // Écran plein Ajouter (ui.inventoryEdit.id === null) / Modifier un objet (remplace la page Sac
+  // et masque la barre de navigation, voir render()). Les champs texte écrivent dans
+  // ui.inventoryEdit sans render() (listeners 'input' dans bindEvents) ; quantité et catégorie
+  // passent par des actions qui re-rendent l'écran. Boutons Annuler/Valider en flex:none hors de la
+  // zone de scroll : ils restent au-dessus du clavier virtuel grâce au recalage visualViewport.
+  function renderInventoryEditScreen() {
     var d = ui.inventoryEdit;
     var isNew = !d.id;
     var chips = INVENTORY_CATEGORIES.map(function (cat) {
       var active = d.category === cat.key;
-      return '<div data-action="inventory-edit-category" data-key="' + cat.key + '" role="button" aria-pressed="' + active + '" style="height:34px;padding:0 12px;border-radius:17px;display:flex;align-items:center;cursor:pointer;user-select:none;font-size:13px;' +
+      return '<div data-action="inventory-edit-category" data-key="' + cat.key + '" role="button" aria-pressed="' + active + '" style="height:40px;padding:0 14px;border-radius:20px;display:flex;align-items:center;cursor:pointer;user-select:none;font-size:14px;' +
         (active ? 'background:rgba(var(--border-tint),0.28);border:1px solid var(--border-strong);color:var(--text-gold);font-weight:700' : 'background:transparent;border:1px solid rgba(var(--border-tint),0.4);color:var(--text-label);font-weight:600') +
         '">' + cat.label + '</div>';
     }).join('');
-    return renderInventoryOverlay('inventoryEditOverlay',
-      '<div class="font-cinzel" style="font-size:17px;font-weight:700;color:var(--text-gold);text-align:center">' + (isNew ? 'Ajouter un objet' : 'Modifier l\'objet') + '</div>' +
-      '<label style="display:flex;flex-direction:column;gap:6px">' +
-        '<span style="' + INVENTORY_LABEL_STYLE + '">Titre</span>' +
-        '<input id="inventoryNameInput" type="text" maxlength="' + INVENTORY_NAME_MAX + '" value="' + escapeHtml(d.name) + '" placeholder="Nom de l\'objet" style="height:44px;background:var(--bg-deep);border:1px solid rgba(var(--border-tint),0.34);border-radius:8px;color:var(--text-main);font-size:16px;padding:0 12px;box-sizing:border-box"/>' +
-      '</label>' +
-      '<label style="display:flex;flex-direction:column;gap:6px">' +
-        '<span style="' + INVENTORY_LABEL_STYLE + '">Description (facultative)</span>' +
-        '<textarea id="inventoryDescInput" rows="3" maxlength="' + INVENTORY_DESC_MAX + '" placeholder="Effet, origine, remarque..." style="resize:none;background:var(--bg-deep);border:1px solid rgba(var(--border-tint),0.34);border-radius:8px;color:var(--text-main);font-size:16px;font-style:italic;line-height:1.4;padding:10px 12px;box-sizing:border-box;font-family:inherit">' + escapeHtml(d.desc) + '</textarea>' +
-      '</label>' +
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">' +
-        '<div style="' + INVENTORY_LABEL_STYLE + '">Quantité</div>' +
-        renderInventoryStepper('data-action="inventory-edit-qty" data-delta="-1"', 'data-action="inventory-edit-qty" data-delta="1"', d.qty, 44) +
+    return '<div id="inventoryEditScreen" style="display:flex;flex-direction:column;height:100%;gap:14px">' +
+      '<div style="display:flex;align-items:center;gap:10px;flex:none">' +
+        '<div data-action="cancel-inventory-edit" role="button" aria-label="Retour" style="flex:none;width:36px;height:36px;border-radius:8px;background:var(--bg-card);border:1px solid rgba(var(--border-tint),0.24);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-main)">' + iconArrowLeft() + '</div>' +
+        '<div style="font-size:21px;font-weight:700;letter-spacing:0.3px" class="font-cinzel">' + (isNew ? 'Ajouter un objet' : 'Modifier l\'objet') + '</div>' +
       '</div>' +
-      '<div style="display:flex;flex-direction:column;gap:8px">' +
-        '<div style="' + INVENTORY_LABEL_STYLE + '">Catégorie</div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:6px">' + chips + '</div>' +
+      '<div data-scroll-root style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:18px">' +
+        '<label style="flex:none;display:flex;flex-direction:column;gap:6px">' +
+          '<span style="' + INVENTORY_LABEL_STYLE + '">Titre</span>' +
+          '<input id="inventoryNameInput" type="text" maxlength="' + INVENTORY_NAME_MAX + '" value="' + escapeHtml(d.name) + '" placeholder="Nom de l\'objet" style="height:52px;background:var(--bg-card);border:1px solid rgba(var(--border-tint),0.34);border-radius:10px;color:var(--text-main);font-size:16px;padding:0 14px;box-sizing:border-box"/>' +
+        '</label>' +
+        '<label style="flex:1;min-height:160px;display:flex;flex-direction:column;gap:6px">' +
+          '<span style="' + INVENTORY_LABEL_STYLE + '">Description (facultative)</span>' +
+          '<textarea id="inventoryDescInput" maxlength="' + INVENTORY_DESC_MAX + '" placeholder="Effet, origine, remarque..." style="flex:1;min-height:130px;resize:none;background:var(--bg-card);border:1px solid rgba(var(--border-tint),0.34);border-radius:10px;color:var(--text-main);font-size:16px;font-style:italic;line-height:1.45;padding:12px 14px;box-sizing:border-box;font-family:inherit">' + escapeHtml(d.desc) + '</textarea>' +
+        '</label>' +
+        '<div style="flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px">' +
+          '<div style="' + INVENTORY_LABEL_STYLE + '">Quantité</div>' +
+          renderInventoryStepper('data-action="inventory-edit-qty" data-delta="-1"', 'data-action="inventory-edit-qty" data-delta="1"', d.qty, 44) +
+        '</div>' +
+        '<div style="flex:none;display:flex;flex-direction:column;gap:8px">' +
+          '<div style="' + INVENTORY_LABEL_STYLE + '">Catégorie</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px">' + chips + '</div>' +
+        '</div>' +
       '</div>' +
-      (d.error ? '<div style="font-size:12px;color:var(--accent-red-text)">' + escapeHtml(d.error) + '</div>' : '') +
-      '<div style="display:flex;gap:10px;margin-top:4px">' +
-        '<div data-action="cancel-inventory-edit" style="flex:1;height:44px;border-radius:6px;background:transparent;border:1px solid rgba(var(--border-tint),0.34);color:var(--text-label);font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center">Annuler</div>' +
-        '<div data-action="confirm-inventory-edit" class="font-cinzel" style="flex:1;height:44px;border-radius:6px;background:var(--border-strong);border:1px solid rgba(var(--border-tint),0.34);color:var(--ink-bright);font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center">' + (isNew ? 'Ajouter' : 'Valider') + '</div>' +
-      '</div>');
+      (d.error ? '<div style="flex:none;font-size:13px;color:var(--accent-red-text)">' + escapeHtml(d.error) + '</div>' : '') +
+      '<div style="flex:none;display:flex;gap:10px">' +
+        '<div data-action="cancel-inventory-edit" style="flex:1;height:48px;border-radius:8px;background:transparent;border:1px solid rgba(var(--border-tint),0.34);color:var(--text-label);font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center">Annuler</div>' +
+        '<div data-action="confirm-inventory-edit" class="font-cinzel" style="flex:1;height:48px;border-radius:8px;background:var(--border-strong);border:1px solid rgba(var(--border-tint),0.34);color:var(--ink-bright);font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center">' + (isNew ? 'Ajouter' : 'Valider') + '</div>' +
+      '</div>' +
+    '</div>';
   }
 
   function renderInventoryDeleteModal() {
@@ -2949,6 +2957,12 @@
 
   // ---- event binding ----
   function bindEvents(focusedSearchId) {
+    // Aucun champ de l'app n'est un identifiant, une adresse ou une carte : autocomplete="off"
+    // demande au navigateur de ne pas proposer son remplissage automatique (barre clé/carte/
+    // adresse de Chrome Android au-dessus du clavier). Chrome n'est pas tenu de le respecter.
+    app.querySelectorAll('input[type="text"], input:not([type]), textarea').forEach(function (el) {
+      if (!el.hasAttribute('autocomplete')) el.setAttribute('autocomplete', 'off');
+    });
     app.querySelectorAll('[data-action]').forEach(function (el) {
       el.addEventListener('click', onAction);
     });

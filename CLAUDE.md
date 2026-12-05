@@ -331,12 +331,22 @@ réécriture complète de `innerHTML` à chaque changement (pas de diffing, pas 
      de la page Personnage et à `#grimoireResetBtn` du Grimoire, décembre 2026). Ne jamais remettre
      `#inventoryAddBtn.style.display` à `''` : ça efface le `display:flex` inline et décentre le
      libellé — utiliser `'flex'`.
-   - **Modales** (gabarit commun `renderInventoryOverlay()`, fond sombre + carte 340px max, pas de
-     fermeture au tap sur le fond) : **Ajouter/Modifier** (`renderInventoryEditModal()`,
-     `ui.inventoryEdit = { id|null, name, desc, qty, category, error, focusPending }` — titre,
-     description en `<textarea>`, quantité −/+, catégorie en chips ; champs texte écrits dans
-     `ui.inventoryEdit` sans `render()`, Entrée dans le titre valide, titre vide refusé par
-     `confirmInventoryEdit()`) ; **Détail** (`renderInventoryDetailModal()`, tap sur la ligne,
+   - **Bouton "+ Ajouter un objet"** (`#inventoryAddBtn`, en bas de page hors scroll) : style
+     plein (`--border-strong`/`--ink-bright`, même rendu que le bouton "Ajouter" de l'écran
+     d'ajout), à la demande de l'utilisateur — contrairement aux boutons "+ Ajouter ..." en
+     pointillés de Paramètres.
+   - **Ajouter/Modifier = écran plein, pas une popup** (`renderInventoryEditScreen()`, décembre
+     2026 : la popup d'origine était trop petite une fois le clavier ouvert sur téléphone).
+     `render()` affiche cet écran à la place de `renderPage()` et **masque la barre de navigation**
+     tant que `ui.view === 'inventory' && ui.inventoryEdit` ; flèche retour et "Annuler" abandonnent
+     sans enregistrer. `ui.inventoryEdit = { id|null, name, desc, qty, category, error,
+     focusPending }` — titre, description en `<textarea>` qui occupe la hauteur restante (min.
+     130px), quantité −/+, catégorie en chips ; champs texte écrits dans `ui.inventoryEdit` sans
+     `render()`, Entrée dans le titre valide, titre vide refusé par `confirmInventoryEdit()`.
+     Boutons Annuler/Ajouter (ou Valider) en `flex:none` sous la zone de scroll, donc au-dessus du
+     clavier grâce au recalage `visualViewport`.
+   - **Popups** (gabarit commun `renderInventoryOverlay()`, fond sombre + carte 340px max, pas de
+     fermeture au tap sur le fond) : **Détail** (`renderInventoryDetailModal()`, tap sur la ligne,
      `ui.inventoryDetail = { id }` — description complète, quantité −/+, Supprimer/Modifier) ;
      **Suppression** (`renderInventoryDeleteModal()`, confirmation obligatoire, `z-index:110`
      au-dessus du détail).
@@ -746,6 +756,14 @@ le 2026-08-13 — voir le "Piège corrigé" dans la section Synchronisation clou
 `characterOwners` était jusque-là lisible uniquement par l'admin.
 
 ## Clavier virtuel mobile (`visualViewport`)
+
+**Remplissage automatique désactivé** (décembre 2026) : `bindEvents()` pose `autocomplete="off"`
+sur tout `<input>` texte et `<textarea>` qui n'a pas déjà d'attribut `autocomplete`, pour tenter
+de supprimer la barre noire clé/carte/adresse que Chrome Android affiche au-dessus du clavier
+(signalée par l'utilisateur sur l'écran d'ajout d'objet). Chrome n'est pas tenu de respecter
+`autocomplete="off"` : efficacité à confirmer sur l'appareil de l'utilisateur. Si la barre reste,
+elle se désactive côté téléphone dans les réglages de remplissage automatique de Chrome, pas dans
+l'app.
 
 `#app` est en `height:100dvh` (fallback `100vh`), et le meta viewport porte
 `interactive-widget=resizes-content` — mais sur certains navigateurs/OS (Safari iOS en
