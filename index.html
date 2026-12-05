@@ -99,6 +99,9 @@
     flex-direction: column;
   }
   .font-cinzel { font-family: 'Cinzel', serif; }
+  /* Placeholder des zones contenteditable de l'écran d'ajout d'objet (renderInventoryEditScreen) */
+  .inv-editable:empty::before { content: attr(data-placeholder); color: var(--text-dim); pointer-events: none; }
+  .inv-editable:focus { border-color: var(--border-strong) !important; }
   input::placeholder { color: var(--text-dim); }
   .hscroll { scrollbar-width: none; -ms-overflow-style: none; touch-action: pan-x pan-y; }
   .hscroll::-webkit-scrollbar { display: none; }
@@ -2836,14 +2839,18 @@
         '<div style="font-size:21px;font-weight:700;letter-spacing:0.3px" class="font-cinzel">' + (isNew ? 'Ajouter un objet' : 'Modifier l\'objet') + '</div>' +
       '</div>' +
       '<div data-scroll-root style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:18px">' +
-        '<label style="flex:none;display:flex;flex-direction:column;gap:6px">' +
-          '<span style="' + INVENTORY_LABEL_STYLE + '">Titre</span>' +
-          '<input id="inventoryNameInput" type="text" maxlength="' + INVENTORY_NAME_MAX + '" value="' + escapeHtml(d.name) + '" placeholder="Nom de l\'objet" style="height:52px;background:var(--bg-card);border:1px solid rgba(var(--border-tint),0.34);border-radius:10px;color:var(--text-main);font-size:16px;padding:0 14px;box-sizing:border-box"/>' +
-        '</label>' +
-        '<label style="flex:1;min-height:160px;display:flex;flex-direction:column;gap:6px">' +
-          '<span style="' + INVENTORY_LABEL_STYLE + '">Description (facultative)</span>' +
-          '<textarea id="inventoryDescInput" maxlength="' + INVENTORY_DESC_MAX + '" placeholder="Effet, origine, remarque..." style="flex:1;min-height:130px;resize:none;background:var(--bg-card);border:1px solid rgba(var(--border-tint),0.34);border-radius:10px;color:var(--text-main);font-size:16px;font-style:italic;line-height:1.45;padding:12px 14px;box-sizing:border-box;font-family:inherit">' + escapeHtml(d.desc) + '</textarea>' +
-        '</label>' +
+        // Titre et description en zones contenteditable plutôt qu'en <input>/<textarea> : le
+        // remplissage automatique de Chrome Android (barre noire clé/carte/adresse au-dessus du
+        // clavier, que autocomplete="off" ne supprime pas) ne s'attache qu'aux champs de
+        // formulaire. contenteditable="plaintext-only" posé dans bindEvents (repli sur "true").
+        '<div style="flex:none;display:flex;flex-direction:column;gap:6px">' +
+          '<span id="inventoryNameLabel" style="' + INVENTORY_LABEL_STYLE + '">Titre</span>' +
+          '<div id="inventoryNameInput" class="inv-editable" role="textbox" aria-labelledby="inventoryNameLabel" enterkeyhint="done" spellcheck="true" data-placeholder="Nom de l\'objet" style="min-height:52px;background:var(--bg-card);border:1px solid rgba(var(--border-tint),0.34);border-radius:10px;color:var(--text-main);font-size:16px;line-height:1.4;padding:14px;box-sizing:border-box;white-space:nowrap;overflow-x:auto;outline:none">' + escapeHtml(d.name) + '</div>' +
+        '</div>' +
+        '<div style="flex:1;min-height:160px;display:flex;flex-direction:column;gap:6px">' +
+          '<span id="inventoryDescLabel" style="' + INVENTORY_LABEL_STYLE + '">Description (facultative)</span>' +
+          '<div id="inventoryDescInput" class="inv-editable" role="textbox" aria-multiline="true" aria-labelledby="inventoryDescLabel" spellcheck="true" data-placeholder="Effet, origine, remarque..." style="flex:1;min-height:130px;overflow-y:auto;background:var(--bg-card);border:1px solid rgba(var(--border-tint),0.34);border-radius:10px;color:var(--text-main);font-size:16px;font-style:italic;line-height:1.45;padding:12px 14px;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;outline:none">' + escapeHtml(d.desc) + '</div>' +
+        '</div>' +
         '<div style="flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px">' +
           '<div style="' + INVENTORY_LABEL_STYLE + '">Quantité</div>' +
           renderInventoryStepper('data-action="inventory-edit-qty" data-delta="-1"', 'data-action="inventory-edit-qty" data-delta="1"', d.qty, 44) +
@@ -3351,22 +3358,56 @@
       inventorySearchInput.addEventListener('blur', updateInventoryFocusUI);
     }
 
+    // Zones contenteditable de l'écran Ajouter/Modifier un objet (voir renderInventoryEditScreen) :
+    // texte brut uniquement, longueur bornée à la main (pas de maxlength hors <input>), zone vidée
+    // quand le texte l'est (Chrome y laisse sinon un <br> qui masque le placeholder CSS :empty).
+    var bindInventoryEditable = function (el, field, maxLen, singleLine) {
+      try { el.contentEditable = 'plaintext-only'; } catch (err) { el.contentEditable = 'true'; }
+      if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
+      var readText = function () {
+        // Le <br> final que Chrome laisse dans une zone vidée ressort en "\n" : on l'ôte AVANT de
+        // convertir les sauts de ligne du titre en espaces, sinon la zone n'est jamais vue vide.
+        var text = el.innerText.replace(/ /g, ' ').replace(/\n$/, '');
+        if (singleLine) text = text.replace(/[\r\n]+/g, ' ');
+        return text;
+      };
+      el.addEventListener('input', function () {
+        var text = readText();
+        if (text.length > maxLen) {
+          text = text.slice(0, maxLen);
+          el.textContent = text;
+          var range = document.createRange();
+          range.selectNodeContents(el);
+          range.collapse(false);
+          var sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+        if (!text) el.textContent = '';
+        if (ui.inventoryEdit) ui.inventoryEdit[field] = text;
+      });
+      el.addEventListener('paste', function (e) {
+        // Garde-fou si plaintext-only n'est pas supporté : colle toujours en texte brut.
+        if (el.contentEditable === 'plaintext-only') return;
+        e.preventDefault();
+        var pasted = (e.clipboardData || window.clipboardData).getData('text');
+        document.execCommand('insertText', false, singleLine ? pasted.replace(/[\r\n]+/g, ' ') : pasted);
+      });
+    };
     var inventoryNameInput = document.getElementById('inventoryNameInput');
     if (inventoryNameInput && ui.inventoryEdit) {
+      bindInventoryEditable(inventoryNameInput, 'name', INVENTORY_NAME_MAX, true);
       if (ui.inventoryEdit.focusPending) {
         ui.inventoryEdit.focusPending = false;
         inventoryNameInput.focus();
       }
-      inventoryNameInput.addEventListener('input', function () {
-        if (ui.inventoryEdit) ui.inventoryEdit.name = inventoryNameInput.value;
+      inventoryNameInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); confirmInventoryEdit(); }
       });
-      inventoryNameInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') confirmInventoryEdit(); });
     }
     var inventoryDescInput = document.getElementById('inventoryDescInput');
     if (inventoryDescInput && ui.inventoryEdit) {
-      inventoryDescInput.addEventListener('input', function () {
-        if (ui.inventoryEdit) ui.inventoryEdit.desc = inventoryDescInput.value;
-      });
+      bindInventoryEditable(inventoryDescInput, 'desc', INVENTORY_DESC_MAX, false);
     }
 
     var goldInput = document.getElementById('goldInput');

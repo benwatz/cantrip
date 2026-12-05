@@ -340,9 +340,18 @@ réécriture complète de `innerHTML` à chaque changement (pas de diffing, pas 
      `render()` affiche cet écran à la place de `renderPage()` et **masque la barre de navigation**
      tant que `ui.view === 'inventory' && ui.inventoryEdit` ; flèche retour et "Annuler" abandonnent
      sans enregistrer. `ui.inventoryEdit = { id|null, name, desc, qty, category, error,
-     focusPending }` — titre, description en `<textarea>` qui occupe la hauteur restante (min.
-     130px), quantité −/+, catégorie en chips ; champs texte écrits dans `ui.inventoryEdit` sans
-     `render()`, Entrée dans le titre valide, titre vide refusé par `confirmInventoryEdit()`.
+     focusPending }` — titre, description qui occupe la hauteur restante (min. 130px), quantité
+     −/+, catégorie en chips ; Entrée dans le titre valide, titre vide refusé par
+     `confirmInventoryEdit()`. **Titre et description ne sont pas des `<input>`/`<textarea>` mais
+     des `<div>` `contenteditable="plaintext-only"`** (repli sur `"true"` + collage forcé en texte
+     brut si non supporté), `role="textbox"`, classe `.inv-editable` (placeholder CSS via
+     `:empty::before` + `data-placeholder`) — pour échapper à la barre de remplissage automatique
+     de Chrome Android, que `autocomplete="off"` ne supprimait pas (voir section Clavier virtuel).
+     `bindInventoryEditable()` (dans `bindEvents()`) lit `innerText`, borne la longueur à la main
+     (80/500, pas de `maxlength` hors `<input>`), convertit les sauts de ligne du titre en espaces
+     et vide la zone quand le texte l'est (Chrome y laisse un `<br>` qui masquerait le
+     placeholder) — ôter le `\n` final **avant** la conversion en espaces, sinon la zone n'est
+     jamais vue vide (bug corrigé).
      Boutons Annuler/Ajouter (ou Valider) en `flex:none` sous la zone de scroll, donc au-dessus du
      clavier grâce au recalage `visualViewport`.
    - **Popups** (gabarit commun `renderInventoryOverlay()`, fond sombre + carte 340px max, pas de
@@ -761,9 +770,12 @@ le 2026-08-13 — voir le "Piège corrigé" dans la section Synchronisation clou
 sur tout `<input>` texte et `<textarea>` qui n'a pas déjà d'attribut `autocomplete`, pour tenter
 de supprimer la barre noire clé/carte/adresse que Chrome Android affiche au-dessus du clavier
 (signalée par l'utilisateur sur l'écran d'ajout d'objet). Chrome n'est pas tenu de respecter
-`autocomplete="off"` : efficacité à confirmer sur l'appareil de l'utilisateur. Si la barre reste,
-elle se désactive côté téléphone dans les réglages de remplissage automatique de Chrome, pas dans
-l'app.
+`autocomplete="off"` — **constaté inefficace** par l'utilisateur (la barre reste, y compris après
+avoir désactivé mots de passe/paiements/adresses dans les réglages de Chrome). Seconde tentative,
+limitée pour l'instant à l'écran d'ajout d'objet du Sac : remplacer les champs de formulaire par
+des zones `contenteditable` (voir section Sac), le remplissage automatique de Chrome ne
+s'attachant en principe qu'aux champs de formulaire. Efficacité à confirmer sur appareil réel ;
+si concluant, étendre aux autres écrans de saisie.
 
 `#app` est en `height:100dvh` (fallback `100vh`), et le meta viewport porte
 `interactive-widget=resizes-content` — mais sur certains navigateurs/OS (Safari iOS en
