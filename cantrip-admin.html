@@ -2253,6 +2253,11 @@ function fbSavePersonnage() {
   fbLoadCharacterEntry(charId).catch(function () { return null; }).then(function (existingEntry) {
     var existingPortrait = (existingEntry && typeof existingEntry === 'object' && typeof existingEntry.portrait === 'string') ? existingEntry.portrait : null;
     var payload = { profile: deriveFullProfile(charId), grimoire: { sections: JSON.parse(JSON.stringify(state[charId])) }, savedAt: Date.now(), portrait: existingPortrait };
+    // Inventaire (onglet "Sac" de l'app) : cet outil ne l'edite pas, on reporte donc celui deja
+    // present sur Firebase plutot que de l'effacer avec ce profil "frais". Meme logique que le
+    // portrait ci-dessus.
+    var existingProfile = (existingEntry && typeof existingEntry === 'object' && existingEntry.profile && typeof existingEntry.profile === 'object') ? existingEntry.profile : null;
+    if (existingProfile && Array.isArray(existingProfile.inventory)) payload.profile.inventory = existingProfile.inventory;
     return fbSaveCharacterEntry(charId, payload);
   }).then(function () {
     showToast('Le personnage a été sauvegardé avec succès.', 'success');

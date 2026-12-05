@@ -1,7 +1,7 @@
 # Cantrip — Suivi de Personnage JDR
 
 PWA de suivi de personnage JDR (PV, emplacements de sorts, ressource de classe, fiche
-Personnage/Skills, Grimoire) construite en juillet 2026. Le propriétaire travaille alternativement
+Personnage/Skills, Grimoire, Sac/inventaire) construite en juillet 2026. Le propriétaire travaille alternativement
 sur deux PC (fixe et portable) : ce fichier sert de mémoire portable entre les deux, en
 complément du dépôt Git qui est la seule source de vérité partagée entre les machines.
 
@@ -37,7 +37,7 @@ réécriture complète de `innerHTML` à chaque changement (pas de diffing, pas 
 - `bindEvents()` : re-attache tous les event listeners après chaque re-render (délégation via
   `data-action` sur les éléments cliquables).
 
-### Pages (barre de navigation basse, 4 onglets)
+### Pages (barre de navigation basse, 5 onglets : Suivi, Personnage, Grimoire, Sac, Paramètres)
 
 1. **Tracker** (page par défaut) — portrait du personnage actif (`state.characters[activeCharacterId]
    .portrait`, cercle 38px) à gauche du nom, puis PV (bloc fusionné avec bouclier temporaire,
@@ -216,7 +216,7 @@ réécriture complète de `innerHTML` à chaque changement (pas de diffing, pas 
    droite, collé au bord de la carte). Boutons à 58×58 (agrandis de 44×44 en août 2026), bouton
    central en `flex:1` pour occuper tout l'espace restant entre les deux flèches. Les flèches
    réutilisent `iconArrowLeft()` — la droite via `transform:scaleX(-1)` sur son conteneur, même
-   technique que les flèches du carrousel "Charger un personnage".
+   technique que les flèches du carrousel "Gestion des personnages".
    **Rappel de concentration** (août 2026) : le Grimoire est la seule page hors Tracker où l'état
    `profile().concentration` reste visible. Quand il est vrai, la rangée à 5 zones est emballée dans
    une carte (`background:var(--bg-card)`, bordure, `border-radius:16px`, `padding:8px`) cerclée du
@@ -296,7 +296,55 @@ réécriture complète de `innerHTML` à chaque changement (pas de diffing, pas 
      app — retiré de l'outil admin à son tour (2026-08-08) pour que le champ disparaisse
      entièrement du projet plutôt que de traîner comme donnée morte.
 
-4. **Paramètres** — `renderSettings()` affiche un menu de quatre boutons (`data-action="nav"`,
+4. **Sac** (`renderInventory()`, `view: 'inventory'`, ajouté décembre 2026 après validation de
+   maquettes avec l'utilisateur ; icône `iconBag()`, 4e onglet entre Grimoire et Paramètres) —
+   inventaire du personnage actif, `profile().inventory` : tableau d'objets `{ id, name, desc, qty,
+   category }` (`id` via `generateId()`, `qty` 0..`INVENTORY_MAX_QTY` = 9999, `name` obligatoire
+   80 caractères max, `desc` facultative 500 max). Faisant partie du profil, l'inventaire suit
+   sans code dédié la sauvegarde locale, l'instantané `savedProfile` de chaque personnage et la
+   synchro Firebase (`performFbSave()` clone `profile()` entier). `sanitizeProfile()` crée un
+   tableau vide pour toute sauvegarde antérieure (et pour une entrée Firebase dont le tableau était
+   vide, RTDB ne stockant pas les tableaux vides) et range toute catégorie inconnue dans "Divers".
+   - **Catégories fixes** (`INVENTORY_CATEGORIES`, choix validé par l'utilisateur) : Équipement,
+     Consommables, Trésors, Divers, dans cet ordre. Une carte repliable par catégorie non vide
+     (même gabarit chevron 34×34 que le Tracker, `ui.inventoryCollapsed[key]`, éphémère,
+     `data-action="toggle-inventory-category"`), compteur d'objets à droite ; les catégories
+     vides ne sont pas affichées.
+   - **Ligne d'objet** (`renderInventoryRow()`) : titre, puis **description en italique et plus
+     petite juste en dessous** (12px, `--text-note`, tronquée à 2 lignes via `-webkit-line-clamp`,
+     demande explicite de l'utilisateur), puis boutons −/+ 34×34 de part et d'autre de la quantité
+     (`inventory-dec`/`inventory-inc`, `saveState()` immédiat, pas de brouillon). Un objet à
+     quantité 0 **reste dans la liste** (grisé, opacité 0.5) — choix validé par l'utilisateur, pas
+     de suppression automatique.
+   - **Badge Or** (`#inventoryGoldBadge`, `data-action="open-gold-modal"`, même modale et même
+     `profile().gold` qu'avant) : **déplacé** depuis la page Personnage (où il n'existe plus) en
+     haut à droite du Sac, à la demande de l'utilisateur.
+   - **Recherche** (`#inventorySearchInput`, `ui.inventorySearch`) : même pattern que Personnage/
+     Grimoire (focus/blur sans `render()`, refocalisation via `focusedSearchId`, exclue de la
+     présélection `focusin`, filet de sécurité `visualViewport`). Recherche dans le titre puis dans
+     la description (`inventoryMatchRank()` : exact > préfixe > titre contient > description
+     contient), toutes catégories confondues, en liste plate avec une étiquette de catégorie par
+     ligne. Au focus, le badge Or et le bouton "+ Ajouter un objet" sont masqués et la croix
+     `#inventoryResetBtn` apparaît. La croix reçoit un `preventDefault()` sur `pointerdown` : sans
+     lui, l'appui retire le focus du champ avant le clic, la croix repasse en `pointer-events:none`
+     et le clic se perd (constaté en test automatisé ; le même défaut existe probablement sur
+     `#statsResetBtn`/`#grimoireResetBtn`, non corrigés à ce jour). Ne jamais remettre
+     `#inventoryAddBtn.style.display` à `''` : ça efface le `display:flex` inline et décentre le
+     libellé — utiliser `'flex'`.
+   - **Modales** (gabarit commun `renderInventoryOverlay()`, fond sombre + carte 340px max, pas de
+     fermeture au tap sur le fond) : **Ajouter/Modifier** (`renderInventoryEditModal()`,
+     `ui.inventoryEdit = { id|null, name, desc, qty, category, error, focusPending }` — titre,
+     description en `<textarea>`, quantité −/+, catégorie en chips ; champs texte écrits dans
+     `ui.inventoryEdit` sans `render()`, Entrée dans le titre valide, titre vide refusé par
+     `confirmInventoryEdit()`) ; **Détail** (`renderInventoryDetailModal()`, tap sur la ligne,
+     `ui.inventoryDetail = { id }` — description complète, quantité −/+, Supprimer/Modifier) ;
+     **Suppression** (`renderInventoryDeleteModal()`, confirmation obligatoire, `z-index:110`
+     au-dessus du détail).
+   - Pas de lien automatique avec le bloc Attaque (`profile.attacks`), ni de poids/encombrement,
+     d'objets équipés/harmonisés ou d'objets à charges : écartés de cette première version, pistes
+     possibles listées en fin de fichier.
+
+5. **Paramètres** — `renderSettings()` affiche un menu de quatre boutons (`data-action="nav"`,
    réutilise le pattern générique de navigation) qui renvoient chacun vers une sous-page dédiée :
    "Paramétrer les statistiques", "Gérer le Grimoire", "Gestion des personnages", "Codex". Chaque
    sous-page a son propre `view` (`settings-character` / `settings-grimoire` /
@@ -420,7 +468,7 @@ réécriture complète de `innerHTML` à chaque changement (pas de diffing, pas 
      (`null` tant que non vérifié, puis `true`/`false`) et `ui.codexEntries` (`null` tant que non
      chargé) sont peuplés par `checkCodexAccess(user)`, appelée depuis
      `fbAuth.onAuthStateChanged(...)` (pas de bouton "se connecter" dédié : repose entièrement sur
-     une session déjà persistée, ex. via "Charger un personnage" — un joueur qui ne s'est jamais
+     une session déjà persistée, ex. via "Gestion des personnages" — un joueur qui ne s'est jamais
      connecté ne verra jamais l'entrée "Codex", même approuvé) — tente une lecture de `codex`,
      interprète un succès comme un accès autorisé (les règles RTDB filtrent déjà par
      `codexAccess/{uid}`) et un `PERMISSION_DENIED` comme non autorisé, sans distinction fine côté
@@ -471,7 +519,7 @@ de la dernière sauvegarde Firebase **réussie** de ce personnage précis — é
 (nouveau timestamp) et rapatrié par `performFbLoad()` (celui de l'entrée distante chargée,
 `entry.savedAt`, ou `null` si l'entrée Firebase est antérieure à ce champ) ; `null` tant qu'aucune
 des deux actions n'a jamais réussi pour ce personnage. Affiché sous le sous-titre/niveau dans
-"Charger un personnage" (`renderSettingsLoadCharacter()`, réutilise `formatDeployDate()`) : "Dernière
+"Gestion des personnages" (`renderSettingsLoadCharacter()`, réutilise `formatDeployDate()`) : "Dernière
 sauvegarde : JJ/MM/AAAA à HH:MM", ou "Jamais sauvegardé" si `null`. `cantrip-admin.html` pose aussi
 ce champ dans `fbSavePersonnage()` (même écriture Firebase que l'app, pour que la date reste exacte
 quel que soit l'outil qui a fait la dernière sauvegarde) mais ne l'affiche pas lui-même (pas
@@ -494,9 +542,9 @@ Le profil réellement affiché/édité dans toute l'app reste `state.profiles[st
 `cloneDeep()`, un round-trip JSON) pour permettre un aller-retour explicite :
 
 - **Gestion des personnages** (`renderSettingsLoadCharacter()`, `view: 'settings-load-character'`,
-  troisième bouton du menu Paramètres — le header de la page garde le titre "Charger un
-  personnage" malgré la page qui fait bien plus que "charger" depuis l'ajout du CRUD ci-dessous ;
-  renommé "Gestion des personnages" puis re-renommé "Charger un personnage" en août 2026, voir
+  troisième bouton du menu Paramètres — libellé du bouton **et** titre de la page :
+  "Gestion des personnages" depuis décembre 2026, à la demande de l'utilisateur ; ils avaient été
+  renommés "Gestion des personnages" puis re-renommés "Charger un personnage" en août 2026, voir
   commit `269161b`) — carrousel plein écran (un personnage affiché à la fois, portrait + nom +
   sous-titre + niveau si défini) avec navigation par flèches (`data-action=
   "character-carousel-step"`) ou glissé façon "carte à jouer" sur `#characterCarouselSwipe`,
@@ -643,7 +691,7 @@ de menu **"Thème"** dans `renderSettings()` (même gabarit que les autres ligne
 Paramètres — libellé à gauche, valeur courante ("Clair"/"Sombre", `themeLabel()`) puis chevron à
 droite — plutôt que directement affichée en toggle sur la page, pour ne pas alourdir l'écran
 principal ; `data-action="open-theme-menu"`, `ui.themeMenuOpen` booléen éphémère). Positionnée
-entre "Charger un personnage" et "Codex" dans `menuItems` (déplacée depuis le haut du menu, où
+entre "Gestion des personnages" et "Codex" dans `menuItems` (déplacée depuis le haut du menu, où
 elle se trouvait initialement, en août 2026). Le tap ouvre
 `renderThemeMenuModal()`, une modale au même gabarit que `renderDeleteCharacterModal()` (fond
 sombre + carte centrée) listant les deux options en lignes sélectionnables (coche `iconCheck()`
@@ -741,7 +789,7 @@ Paramètres → "Avertissement 'Version obsolète du service worker'" plus haut.
 
 ## Synchronisation cloud (Firebase)
 
-Stockage cloud des personnages (profil + Grimoire), utilisé par les pages "Charger un personnage"
+Stockage cloud des personnages (profil + Grimoire), utilisé par les pages "Gestion des personnages"
 (`index.html`) et le panneau Personnage de l'outil admin (voir sections précédentes) via un mode
 "Charger/Sauvegarder" explicite (pas de synchro live automatique). Remplace depuis août 2026 une
 première implémentation basée sur l'API Google Drive (voir Historique ci-dessous).
@@ -1109,7 +1157,10 @@ L'outil admin n'a aucune notion de portrait dans son UI : `fbSavePersonnage()` l
 l'entrée Firebase existante pour en récupérer `portrait` (choisi côté app, voir section
 Personnages → "Créer un personnage") et le reporte tel quel dans le payload réécrit, plutôt que
 de l'omettre et donc l'effacer silencieusement — même logique de préservation que le grimoire dans
-`performFbSave()` (`index.html`).
+`performFbSave()` (`index.html`). Même traitement pour l'inventaire (`profile.inventory`, onglet
+"Sac" de l'app, décembre 2026) : l'outil admin ne l'édite pas et `deriveFullProfile()` construit un
+profil "frais" sans lui, donc `fbSavePersonnage()` reporte dans `payload.profile.inventory` celui
+déjà présent sur Firebase plutôt que d'effacer l'inventaire du joueur.
 
 Ancien flux retiré (juillet 2026) : l'outil publiait auparavant directement sur GitHub (bouton
 "Publier", token GitHub PAT stocké en `localStorage`, commit direct sur `master` via l'API GitHub
@@ -1148,6 +1199,13 @@ toute nouvelle machine doit utiliser le nouveau nom ci-dessus.
   Personnages, `renderCreateCharacterModal()`), mais toujours pas de renommage ni d'édition de
   portrait/sous-titre/niveau **après** création (contrairement à Calix/Deneor, ces champs n'ont
   aucun formulaire dédié une fois le personnage créé).
+- Sac/inventaire, évolutions écartées de la première version : objets équipés/harmonisés (3 max
+  en D&D 5e), poids et charge maximale, objets à charges rechargés via la modale Repos, affichage
+  de consommables dans le Tracker, édition de l'inventaire depuis l'outil admin.
+- Croix de réinitialisation de la recherche des pages Personnage (`#statsResetBtn`) et Grimoire
+  (`#grimoireResetBtn`) : probablement inopérante (même défaut que celui corrigé sur
+  `#inventoryResetBtn`, voir section Sac), à confirmer sur appareil réel puis corriger de la même
+  façon.
 - Génération d'un `.apk` installable : voie recommandée — passer l'URL GitHub Pages dans
   PWABuilder.com pour générer un APK signé sans installer Android Studio.
 
