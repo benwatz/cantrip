@@ -3203,6 +3203,9 @@
           }
           if (grimoireChromeBlock) grimoireChromeBlock.style.display = focused ? 'none' : '';
         };
+        // Même correctif que #inventoryResetBtn/#statsResetBtn : garde le focus du champ jusqu'au
+        // clic sur la croix (sinon elle repasse en pointer-events:none et le clic se perd).
+        if (grimoireResetBtn) grimoireResetBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); });
         updateGrimoireFocusUI();
         grimoireSearchInput.addEventListener('focus', updateGrimoireFocusUI);
         grimoireSearchInput.addEventListener('blur', updateGrimoireFocusUI);
