@@ -101,6 +101,12 @@
   .font-cinzel { font-family: 'Cinzel', serif; }
   /* Placeholder des zones contenteditable de l'écran d'ajout d'objet (renderInventoryEditScreen) */
   .inv-editable:empty::before { content: attr(data-placeholder); color: var(--text-dim); pointer-events: none; }
+  /* Champs de saisie convertis en contenteditable (voir upgradeTextField) */
+  .ce-field { -webkit-user-select: text; user-select: text; cursor: text; }
+  .ce-field[aria-disabled="true"] { cursor: default; }
+  .ce-field:empty::before { content: attr(data-placeholder); color: var(--text-dim); pointer-events: none; }
+  .ce-single { scrollbar-width: none; }
+  .ce-single::-webkit-scrollbar { display: none; }
   .inv-editable:focus { border-color: var(--border-strong) !important; }
   input::placeholder { color: var(--text-dim); }
   .hscroll { scrollbar-width: none; -ms-overflow-style: none; touch-action: pan-x pan-y; }
@@ -2962,14 +2968,117 @@
     return '<div class="rest-toast ' + anim + '">Vous êtes reposé(e).</div>';
   }
 
+  // ---- champs de saisie sans barre de remplissage automatique ----
+  // Chrome Android affiche au-dessus du clavier une barre noire (clé/carte/adresse) pour tout
+  // champ de formulaire, que autocomplete="off" ne supprime pas. Les zones contenteditable n'y
+  // sont pas soumises (constaté sur l'appareil de l'utilisateur, décembre 2026). Après chaque
+  // render(), chaque <input type="text"> / <textarea> est donc remplacé par une <div>
+  // contenteditable qui garde son id, sa classe, ses data-*, son style et son inputmode, et
+  // imite l'API utilisée par le reste du code : value (lecture/écriture), select(),
+  // setSelectionRange() (caret uniquement), disabled, événements input/focus/blur natifs et
+  // 'change' émis au blur si la valeur a changé, Entrée sans saut de ligne sur un champ mono-ligne,
+  // maxlength appliqué à la main, placeholder affiché en CSS (.ce-field:empty::before). Les
+  // templates continuent d'écrire des <input>/<textarea> : la conversion est centralisée ici.
+  var CE_DROPPED_ATTRS = { type: 1, value: 1, placeholder: 1, maxlength: 1, pattern: 1, rows: 1, autocomplete: 1, disabled: 1 };
+
+  function placeCaret(el, offset) {
+    var range = document.createRange();
+    var textNode = el.firstChild;
+    if (textNode && textNode.nodeType === 3) {
+      range.setStart(textNode, Math.max(0, Math.min(offset, textNode.length)));
+    } else {
+      range.selectNodeContents(el);
+      range.collapse(false);
+    }
+    range.collapse(true);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function upgradeTextField(field) {
+    var multiline = field.tagName === 'TEXTAREA';
+    var el = document.createElement('div');
+    Array.prototype.forEach.call(field.attributes, function (attr) {
+      if (!CE_DROPPED_ATTRS[attr.name]) el.setAttribute(attr.name, attr.value);
+    });
+    el.classList.add('ce-field');
+    if (!multiline) el.classList.add('ce-single');
+    el.setAttribute('role', 'textbox');
+    if (multiline) el.setAttribute('aria-multiline', 'true');
+    if (field.hasAttribute('placeholder')) {
+      el.setAttribute('data-placeholder', field.getAttribute('placeholder'));
+      if (!el.hasAttribute('aria-label')) el.setAttribute('aria-label', field.getAttribute('placeholder'));
+    }
+    var maxLen = field.hasAttribute('maxlength') ? parseInt(field.getAttribute('maxlength'), 10) : 0;
+    var disabled = field.disabled;
+    // Mise en page : un <input> est un bloc en ligne au texte centré verticalement, une <div>
+    // non ; inline-flex reproduit les deux. text-align:center devient justify-content.
+    // white-space:pre (et non nowrap) pour ne pas fusionner visuellement les espaces saisis.
+    var centered = /text-align:\s*center/.test(field.getAttribute('style') || '');
+    el.style.cssText += multiline
+      ? ';white-space:pre-wrap;overflow-wrap:anywhere;overflow-y:auto;'
+      : ';display:inline-flex;align-items:center;justify-content:' + (centered ? 'safe center' : 'flex-start') + ';white-space:pre;overflow-x:auto;overflow-y:hidden;min-width:0;';
+    el.textContent = field.value;
+
+    var readValue = function () {
+      // innerText rend un <br> final (zone vidée) en "\n" : on l'ôte avant de convertir les sauts
+      // de ligne d'un champ mono-ligne en espaces, sinon la zone n'est jamais vue vide.
+      var text = el.innerText.replace(/ /g, ' ').replace(/\n$/, '');
+      return multiline ? text : text.replace(/[\r\n]+/g, ' ');
+    };
+    Object.defineProperty(el, 'value', {
+      get: readValue,
+      set: function (v) { el.textContent = v == null ? '' : String(v); }
+    });
+    Object.defineProperty(el, 'disabled', { get: function () { return disabled; } });
+    el.select = function () {
+      var range = document.createRange();
+      range.selectNodeContents(el);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    };
+    el.setSelectionRange = function (start) { placeCaret(el, start); };
+
+    if (disabled) {
+      el.contentEditable = 'false';
+      el.setAttribute('aria-disabled', 'true');
+    } else {
+      try { el.contentEditable = 'plaintext-only'; } catch (err) { el.contentEditable = 'true'; }
+      if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
+      var valueAtFocus = null;
+      // Ces listeners sont posés avant ceux de bindEvents(), donc s'exécutent en premier.
+      el.addEventListener('focus', function () { valueAtFocus = el.value; });
+      el.addEventListener('blur', function () {
+        if (valueAtFocus !== null && el.value !== valueAtFocus) el.dispatchEvent(new Event('change'));
+        valueAtFocus = null;
+      });
+      el.addEventListener('input', function () {
+        var text = el.value;
+        if (maxLen && text.length > maxLen) {
+          el.textContent = text.slice(0, maxLen);
+          placeCaret(el, maxLen);
+        } else if (!text) {
+          el.textContent = ''; // retire le <br> résiduel pour réafficher le placeholder
+        }
+      });
+      if (!multiline) {
+        el.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+      }
+      el.addEventListener('paste', function (e) {
+        if (el.contentEditable === 'plaintext-only' && multiline) return;
+        e.preventDefault();
+        var pasted = (e.clipboardData || window.clipboardData).getData('text');
+        document.execCommand('insertText', false, multiline ? pasted : pasted.replace(/[\r\n]+/g, ' '));
+      });
+    }
+    field.parentNode.replaceChild(el, field);
+  }
+
   // ---- event binding ----
   function bindEvents(focusedSearchId) {
-    // Aucun champ de l'app n'est un identifiant, une adresse ou une carte : autocomplete="off"
-    // demande au navigateur de ne pas proposer son remplissage automatique (barre clé/carte/
-    // adresse de Chrome Android au-dessus du clavier). Chrome n'est pas tenu de le respecter.
-    app.querySelectorAll('input[type="text"], input:not([type]), textarea').forEach(function (el) {
-      if (!el.hasAttribute('autocomplete')) el.setAttribute('autocomplete', 'off');
-    });
+    app.querySelectorAll('input[type="text"], input:not([type]), textarea').forEach(upgradeTextField);
     app.querySelectorAll('[data-action]').forEach(function (el) {
       el.addEventListener('click', onAction);
     });
@@ -4266,8 +4375,18 @@
   // présélectionne le contenu de tout champ texte au focus, pour faciliter la saisie directe
   // (la recherche de compétences est exclue : c'est un filtre en direct, pas une valeur à remplacer)
   app.addEventListener('focusin', function (e) {
-    if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'text' && e.target.id !== 'statsSearchInput' && e.target.id !== 'codexSearchInput' && e.target.id !== 'grimoireSearchInput' && e.target.id !== 'inventorySearchInput') {
-      e.target.select();
+    if (e.target && e.target.classList && e.target.classList.contains('ce-single') && !e.target.disabled && e.target.id !== 'statsSearchInput' && e.target.id !== 'codexSearchInput' && e.target.id !== 'grimoireSearchInput' && e.target.id !== 'inventorySearchInput') {
+      // Différé : le tap qui donne le focus place ensuite son propre caret, qui écraserait une
+      // sélection faite immédiatement.
+      // Ne sélectionne que si rien n'a été saisi entre-temps et qu'aucune sélection n'existe, pour
+      // ne jamais écraser une frappe rapide (ni la sélection posée par le code via select()).
+      var focusedField = e.target;
+      var valueAtFocusIn = focusedField.value;
+      setTimeout(function () {
+        if (document.activeElement !== focusedField || focusedField.value !== valueAtFocusIn) return;
+        if (!window.getSelection().isCollapsed) return;
+        focusedField.select();
+      }, 0);
     }
   });
 

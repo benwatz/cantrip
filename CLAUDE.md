@@ -695,7 +695,7 @@ révisé"). En cas de divergence, les arbitrages suivants ont été retenus :
   demande pour ne garder que les armes (mêlée/distance). Le bonus au toucher est propre à chaque
   arme (pas un bonus unique partagé), car deux armes peuvent avoir des bonus différents (arme
   magique, don...).
-- Tout `<input type="text">` voit son contenu présélectionné au focus (listener délégué global
+- Tout champ texte (`.ce-single`, ex-`<input type="text">`, voir section Clavier virtuel) voit son contenu présélectionné au focus (listener délégué global
   `focusin` sur `#app`, tape directement pour remplacer la valeur), **sauf** le champ de
   recherche des compétences (`#statsSearchInput`) qui reste un filtre en direct.
 
@@ -766,16 +766,34 @@ le 2026-08-13 — voir le "Piège corrigé" dans la section Synchronisation clou
 
 ## Clavier virtuel mobile (`visualViewport`)
 
-**Remplissage automatique désactivé** (décembre 2026) : `bindEvents()` pose `autocomplete="off"`
-sur tout `<input>` texte et `<textarea>` qui n'a pas déjà d'attribut `autocomplete`, pour tenter
-de supprimer la barre noire clé/carte/adresse que Chrome Android affiche au-dessus du clavier
-(signalée par l'utilisateur sur l'écran d'ajout d'objet). Chrome n'est pas tenu de respecter
-`autocomplete="off"` — **constaté inefficace** par l'utilisateur (la barre reste, y compris après
-avoir désactivé mots de passe/paiements/adresses dans les réglages de Chrome). Seconde tentative,
-limitée pour l'instant à l'écran d'ajout d'objet du Sac : remplacer les champs de formulaire par
-des zones `contenteditable` (voir section Sac), le remplissage automatique de Chrome ne
-s'attachant en principe qu'aux champs de formulaire. Efficacité à confirmer sur appareil réel ;
-si concluant, étendre aux autres écrans de saisie.
+**Aucun vrai champ de formulaire texte dans l'app (décembre 2026)** — Chrome Android affiche
+au-dessus du clavier une barre noire (clé/carte/adresse) pour tout `<input>`/`<textarea>`.
+`autocomplete="off"` s'est révélé **inefficace** (et désactiver mots de passe/paiements/adresses
+dans les réglages de Chrome aussi) ; les zones `contenteditable` y échappent (**confirmé sur
+l'appareil de l'utilisateur**, d'abord sur l'écran d'ajout d'objet du Sac, puis généralisé à sa
+demande).
+- **Les templates continuent d'écrire des `<input type="text">`/`<textarea>`** : au début de
+  `bindEvents()`, `upgradeTextField()` remplace chacun par une `<div contenteditable=
+  "plaintext-only">` (repli `"true"` + collage forcé en texte brut) qui garde id, classe,
+  `data-*`, `style`, `inputmode`, et imite l'API utilisée par le code : propriété `value`
+  (lecture via `innerText`, écriture via `textContent`), `select()`, `setSelectionRange()`
+  (caret seulement), `disabled` (lecture seule → `contenteditable="false"` +
+  `aria-disabled`), événement `change` émis au `blur` si la valeur a changé, Entrée sans saut
+  de ligne sur un champ mono-ligne, `maxlength` borné à la main, placeholder en CSS
+  (`data-placeholder` + `.ce-field:empty::before`). Ses listeners sont posés avant ceux de
+  `bindEvents()`, donc s'exécutent en premier. Classes : `.ce-field` (tous) et `.ce-single`
+  (mono-ligne : `display:inline-flex;align-items:center`, `white-space:pre` — pas `nowrap`, qui
+  fusionnerait les espaces —, `text-align:center` du template converti en `justify-content:safe
+  center`). **Ne pas tester `tagName === 'INPUT'`** pour reconnaître un champ texte : utiliser
+  `.ce-field`/`.ce-single`.
+- La présélection au focus (`focusin` global) est différée d'un tick (sinon le caret posé par le
+  tap l'écrase) et ne s'applique que si rien n'a été saisi entre-temps et qu'aucune sélection
+  n'existe — une version sans ces gardes écrasait une frappe rapide (constaté en test
+  automatisé, PV/tuile CA/création de personnage).
+- L'écran Ajouter/Modifier un objet du Sac garde ses propres `<div>` contenteditable
+  (`bindInventoryEditable()`, première version de la technique), non concernées par
+  `upgradeTextField()`. Le seul `<input>` restant est `type="file"` (portrait), sans clavier.
+- L'outil admin (`cantrip-admin.html`, usage PC) n'est pas concerné.
 
 `#app` est en `height:100dvh` (fallback `100vh`), et le meta viewport porte
 `interactive-widget=resizes-content` — mais sur certains navigateurs/OS (Safari iOS en
