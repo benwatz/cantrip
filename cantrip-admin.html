@@ -802,7 +802,8 @@ function cloneSeed() {
     deneor: JSON.parse(JSON.stringify(SEED_DENEOR)).sections,
     profiles: cloneSeedProfiles(),
     characterOrder: ['calix', 'deneor'],
-    characterNames: Object.assign({}, CHARACTER_NAMES)
+    characterNames: Object.assign({}, CHARACTER_NAMES),
+    syncedAt: {}
   };
 }
 
@@ -832,6 +833,9 @@ function loadState() {
       }
       // Sauvegarde antérieure à l'ajout de la création de personnage (2026-08-08) : pas de
       // characterOrder/characterNames encore, on les reconstruit avec seulement Calix/Deneor.
+      // Garde-fou de date : savedAt Firebase de la derniere synchro (chargement ou sauvegarde) de
+      // chaque personnage sur cet outil. Absent = jamais synchronise = traite comme 0.
+      if (!parsed.syncedAt || typeof parsed.syncedAt !== 'object') parsed.syncedAt = {};
       if (!Array.isArray(parsed.characterOrder) || !parsed.characterOrder.length) parsed.characterOrder = ['calix', 'deneor'];
       if (!parsed.characterNames || typeof parsed.characterNames !== 'object') parsed.characterNames = Object.assign({}, CHARACTER_NAMES);
       parsed.characterOrder.forEach(function (id) {
@@ -2221,8 +2225,12 @@ function renderAccess() {
 function fbLoadPersonnage() {
   var charId = ui.activeChar;
   if (!confirm('Charger "' + characterLabel(charId) + '" ?')) return;
+  doFbLoadPersonnage(charId);
+}
+
+function doFbLoadPersonnage(charId) {
   showToast('Chargement depuis Firebase...');
-  fbLoadCharacterEntry(charId).then(function (entry) {
+  return fbLoadCharacterEntry(charId).then(function (entry) {
     if (!entry || typeof entry !== 'object') throw new Error('Aucune sauvegarde pour ce personnage dans bdd.json sur Firebase.');
     // Compat avec bdd.json ecrit avant l'ajout du grimoire : entry etait alors le profil
     // directement, sans cle "profile"/"grimoire".
@@ -2232,6 +2240,8 @@ function fbLoadPersonnage() {
     // Pas de grimoire enregistre sur Firebase pour ce personnage : on laisse le grimoire actuel de
     // l'outil admin tel quel plutot que de l'effacer.
     if (entry.grimoire && Array.isArray(entry.grimoire.sections)) state[charId] = entry.grimoire.sections;
+    if (!state.syncedAt) state.syncedAt = {};
+    state.syncedAt[charId] = typeof entry.savedAt === 'number' ? entry.savedAt : null;
     saveState();
     render();
     showToast('Le personnage a été chargé avec succès.', 'success');
@@ -2244,22 +2254,68 @@ function fbLoadPersonnage() {
 function fbSavePersonnage() {
   var charId = ui.activeChar;
   if (!confirm('Sauvegarder "' + characterLabel(charId) + '" ?')) return;
+  doFbSavePersonnage(charId, false);
+}
+
+// Fenetre de conflit (garde-fou de date) : "Charger" par defaut, "Ecraser" apres une seconde
+// confirmation explicite.
+function showFbConflictDialog(charId, remoteSavedAt, remoteSavedFrom) {
+  var old = document.getElementById('fbConflictBackdrop');
+  if (old) old.remove();
+  var from = SYNC_SOURCE_LABELS[remoteSavedFrom] || 'origine inconnue';
+  var el = document.createElement('div');
+  el.className = 'modal-backdrop open';
+  el.id = 'fbConflictBackdrop';
+  function close() { el.remove(); }
+  function stepOne() {
+    el.innerHTML = '<div class="modal"><h3>Firebase est plus r\u00e9cent</h3>' +
+      '<p>"' + escapeHtml(characterLabel(charId)) + '" a \u00e9t\u00e9 sauvegard\u00e9 sur Firebase le ' + escapeHtml(formatSyncDate(remoteSavedAt)) + ' (' + escapeHtml(from) + '), apr\u00e8s la derni\u00e8re synchronisation de cet outil. Rien n\'a \u00e9t\u00e9 \u00e9crit. Charger la version Firebase remplace la copie locale de cet outil.</p>' +
+      '<div class="modal-actions"><button class="btn" id="fbcCancel">Annuler</button><button class="btn danger" id="fbcOverwrite">\u00c9craser</button><button class="btn primary" id="fbcLoad">Charger</button></div></div>';
+    el.querySelector('#fbcCancel').onclick = close;
+    el.querySelector('#fbcLoad').onclick = function () { close(); doFbLoadPersonnage(charId); };
+    el.querySelector('#fbcOverwrite').onclick = stepTwo;
+  }
+  function stepTwo() {
+    el.innerHTML = '<div class="modal"><h3>\u00c9craser Firebase ?</h3>' +
+      '<p>Les modifications faites sur Firebase le ' + escapeHtml(formatSyncDate(remoteSavedAt)) + ' (' + escapeHtml(from) + ') seront d\u00e9finitivement perdues. Cette action est irr\u00e9versible.</p>' +
+      '<div class="modal-actions"><button class="btn" id="fbcBack">Retour</button><button class="btn danger" id="fbcOverwriteConfirm">\u00c9craser</button></div></div>';
+    el.querySelector('#fbcBack').onclick = stepOne;
+    el.querySelector('#fbcOverwriteConfirm').onclick = function () { close(); doFbSavePersonnage(charId, true); };
+  }
+  stepOne();
+  document.body.appendChild(el);
+}
+
+function doFbSavePersonnage(charId, force) {
   showToast('Sauvegarde sur Firebase...');
   // Lecture best-effort de l'entree existante avant d'ecraser : cet outil ne gere pas les
   // portraits (choisis depuis "Creer un personnage" dans l'app, voir CLAUDE.md), donc on
   // preserve celui deja present sur Firebase plutot que de le faire disparaitre avec ce payload
   // qui n'en construit pas. Meme raisonnement que la preservation du grimoire dans
   // performFbSave() (index.html).
-  fbLoadCharacterEntry(charId).catch(function () { return null; }).then(function (existingEntry) {
+  return fbLoadCharacterEntry(charId).catch(function () { return null; }).then(function (existingEntry) {
+    // Garde-fou de date : si Firebase est plus recent que la derniere synchro de cet outil, on
+    // n'ecrit rien. Pas de controle si l'entree distante n'a pas de savedAt numerique. Limite :
+    // lecture puis ecriture non atomiques (pas de transaction RTDB).
+    var baseline = (state.syncedAt && state.syncedAt[charId]) || 0;
+    if (!force && existingEntry && typeof existingEntry === 'object' && typeof existingEntry.savedAt === 'number' && existingEntry.savedAt > baseline) {
+      showFbConflictDialog(charId, existingEntry.savedAt, typeof existingEntry.savedFrom === 'string' ? existingEntry.savedFrom : null);
+      return { conflict: true };
+    }
     var existingPortrait = (existingEntry && typeof existingEntry === 'object' && typeof existingEntry.portrait === 'string') ? existingEntry.portrait : null;
-    var payload = { profile: deriveFullProfile(charId), grimoire: { sections: JSON.parse(JSON.stringify(state[charId])) }, savedAt: Date.now(), portrait: existingPortrait };
+    var payload = { profile: deriveFullProfile(charId), grimoire: { sections: JSON.parse(JSON.stringify(state[charId])) }, savedAt: Date.now(), savedFrom: 'admin', portrait: existingPortrait };
     // Inventaire (onglet "Sac" de l'app) : cet outil ne l'edite pas, on reporte donc celui deja
     // present sur Firebase plutot que de l'effacer avec ce profil "frais". Meme logique que le
     // portrait ci-dessus.
     var existingProfile = (existingEntry && typeof existingEntry === 'object' && existingEntry.profile && typeof existingEntry.profile === 'object') ? existingEntry.profile : null;
     if (existingProfile && Array.isArray(existingProfile.inventory)) payload.profile.inventory = existingProfile.inventory;
-    return fbSaveCharacterEntry(charId, payload);
-  }).then(function () {
+    return fbSaveCharacterEntry(charId, payload).then(function () {
+      if (!state.syncedAt) state.syncedAt = {};
+      state.syncedAt[charId] = payload.savedAt;
+      saveState();
+    });
+  }).then(function (res) {
+    if (res && res.conflict) { showToast('Sauvegarde annulée : Firebase est plus récent.', true); return; }
     showToast('Le personnage a été sauvegardé avec succès.', 'success');
     recordSyncEvent('lastSave', charId);
   }).catch(function (err) {

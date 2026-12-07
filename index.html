@@ -985,6 +985,7 @@
     fbToastEnterPending: false, // true juste après déclenchement ; consommé une fois par render()
     restToast: null, // null | { leaving: bool } — confirmation "Vous êtes reposé(e)." après la modale Repos
     restToastEnterPending: false, // true juste après déclenchement ; consommé une fois par render()
+    fbConflict: null, // { charId, remoteSavedAt, remoteSavedFrom, confirmOverwrite } : Firebase plus récent que la dernière synchro de cet appareil
     fbConfirm: null, // { action: 'load'|'save', charId? } quand la confirmation Charger/Sauvegarder Firebase est ouverte
     createCharacterModal: null, // { name: string, portrait: string|null, portraitBusy: bool, portraitError: string|null } quand la modale "Créer un personnage" est ouverte — portrait est déjà la dataURL redimensionnée/compressée (voir resizeAndCompressPortrait), prête à être stockée telle quelle sur Firebase
     deleteCharacterConfirm: null, // { charId } quand la confirmation de suppression est ouverte (jamais pour calix/deneor)
@@ -1382,6 +1383,9 @@
     }
     if (ui.fbConfirm) {
       app.insertAdjacentHTML('beforeend', renderFbConfirmModal());
+    }
+    if (ui.fbConflict) {
+      app.insertAdjacentHTML('beforeend', renderFbConflictModal());
     }
     if (ui.createCharacterModal) {
       app.insertAdjacentHTML('beforeend', renderCreateCharacterModal());
@@ -2588,6 +2592,37 @@
           '<div data-action="cancel-fb-confirm" style="flex:1;height:44px;border-radius:6px;background:transparent;border:1px solid rgba(var(--border-tint),0.34);color:var(--text-label);font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center">Annuler</div>' +
           '<div data-action="confirm-fb-action" style="flex:1;height:44px;border-radius:6px;background:var(--border-strong);border:1px solid rgba(var(--border-tint),0.34);color:var(--ink-bright);font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center" class="font-cinzel">' + confirmLabel + '</div>' +
         '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  // Garde-fou de date : affichée quand performFbSave() constate que Firebase a été écrit plus
+  // récemment que la dernière synchro (sauvegarde ou chargement) de cet appareil. "Charger" est
+  // l'action par défaut ; "Écraser" exige une seconde confirmation explicite.
+  function renderFbConflictModal() {
+    var c = ui.fbConflict;
+    var charName = state.characters[c.charId] ? state.characters[c.charId].name : c.charId;
+    var when = formatDeployDate(c.remoteSavedAt);
+    var from = c.remoteSavedFrom === 'admin' ? "l'outil admin" : (c.remoteSavedFrom === 'app' ? "l'application" : 'origine inconnue');
+    var btn = 'height:44px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;';
+    var title, body, buttons;
+    if (c.confirmOverwrite) {
+      title = 'Écraser Firebase ?';
+      body = 'Les modifications faites sur Firebase le ' + escapeHtml(when) + ' (' + escapeHtml(from) + ') seront définitivement perdues et remplacées par la version de cet appareil. Cette action est irréversible.';
+      buttons = '<div data-action="fb-conflict-back" style="flex:1;' + btn + 'background:transparent;border:1px solid rgba(var(--border-tint),0.34);color:var(--text-label)">Retour</div>' +
+        '<div data-action="fb-conflict-overwrite-confirm" style="flex:1;' + btn + 'background:transparent;border:1px solid var(--accent-red-text);color:var(--accent-red-text)">Écraser</div>';
+    } else {
+      title = 'Firebase est plus récent';
+      body = escapeHtml(charName) + ' a été sauvegardé sur Firebase le ' + escapeHtml(when) + ' (' + escapeHtml(from) + '), après la dernière synchronisation de cet appareil. Rien n\'a été écrit. Charger la version Firebase remplace la copie de cet appareil.';
+      buttons = '<div data-action="fb-conflict-cancel" style="flex:1;' + btn + 'background:transparent;border:1px solid rgba(var(--border-tint),0.34);color:var(--text-label)">Annuler</div>' +
+        '<div data-action="fb-conflict-overwrite" style="flex:1;' + btn + 'background:transparent;border:1px solid var(--accent-red-text);color:var(--accent-red-text)">Écraser</div>' +
+        '<div data-action="fb-conflict-load" style="flex:1;' + btn + 'background:var(--border-strong);border:1px solid rgba(var(--border-tint),0.34);color:var(--ink-bright);font-weight:700" class="font-cinzel">Charger</div>';
+    }
+    return '<div id="fbConflictOverlay" style="position:absolute;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:105;padding:24px;box-sizing:border-box">' +
+      '<div style="width:100%;max-width:320px;background:var(--bg-card);border:1px solid rgba(var(--border-tint),0.3);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px">' +
+        '<div style="font-size:17px;font-weight:700;color:var(--text-gold)" class="font-cinzel">' + escapeHtml(title) + '</div>' +
+        '<div style="font-size:13px;color:var(--text-desc);line-height:1.4">' + body + '</div>' +
+        '<div style="display:flex;gap:8px;margin-top:4px">' + buttons + '</div>' +
       '</div>' +
     '</div>';
   }
@@ -4270,6 +4305,28 @@
         ui.fbConfirm = null;
         render();
         break;
+      case 'fb-conflict-cancel':
+        ui.fbConflict = null;
+        render();
+        break;
+      case 'fb-conflict-load': {
+        var cfLoadId = ui.fbConflict && ui.fbConflict.charId;
+        ui.fbConflict = null;
+        if (cfLoadId) performFbLoad(cfLoadId);
+        break;
+      }
+      case 'fb-conflict-overwrite':
+        if (ui.fbConflict) { ui.fbConflict.confirmOverwrite = true; render(); }
+        break;
+      case 'fb-conflict-back':
+        if (ui.fbConflict) { ui.fbConflict.confirmOverwrite = false; render(); }
+        break;
+      case 'fb-conflict-overwrite-confirm':
+        if (ui.fbConflict && ui.fbConflict.confirmOverwrite) {
+          ui.fbConflict = null;
+          performFbSave(true);
+        }
+        break;
       case 'confirm-fb-action': {
         var fbConfirm = ui.fbConfirm;
         ui.fbConfirm = null;
@@ -4569,7 +4626,7 @@
     });
   }
 
-  function performFbSave() {
+  function performFbSave(force) {
     ui.fbBusy = true; ui.fbError = null; render();
     var charId = state.activeCharacterId;
     var fbSaveProfile = cloneDeep(profile());
@@ -4589,13 +4646,29 @@
     // elle échoue à son tour avec la vraie erreur (personnage déjà possédé par quelqu'un d'autre).
     fbLoadCharacterEntry(charId).catch(function () { return null; }).then(function (existingEntry) {
       var wasExisting = existingEntry && typeof existingEntry === 'object';
+      // Garde-fou de date : si Firebase a été écrit après la dernière synchro de cet appareil
+      // (savedAt local = dernière sauvegarde ou dernier chargement réussi), on n'écrit rien et
+      // on laisse l'utilisateur choisir Charger/Écraser. Pas de contrôle si l'entrée distante
+      // n'a pas de savedAt numérique (entrée antérieure à ce champ). Limite connue : lecture puis
+      // écriture non atomiques (pas de transaction RTDB), une écriture concurrente dans cet
+      // intervalle de quelques centaines de ms n'est pas détectée.
+      if (!force && wasExisting && typeof existingEntry.savedAt === 'number' &&
+          existingEntry.savedAt > (state.characters[charId].savedAt || 0)) {
+        return { conflict: { charId: charId, remoteSavedAt: existingEntry.savedAt, remoteSavedFrom: typeof existingEntry.savedFrom === 'string' ? existingEntry.savedFrom : null, confirmOverwrite: false } };
+      }
       var existingGrimoire = (wasExisting && existingEntry.grimoire && Array.isArray(existingEntry.grimoire.sections)) ? existingEntry.grimoire : null;
       // Portrait redimensionné/compressé (voir resizeAndCompressPortrait) : envoyé tel quel, déjà
       // une dataURL JPEG légère. null pour un personnage sans portrait (RTDB efface le champ).
-      return fbSaveCharacterEntry(charId, { profile: fbSaveProfile, grimoire: fbSaveGrimoire || existingGrimoire, savedAt: fbSaveAt, portrait: state.characters[charId].portrait || null }).then(function () {
+      return fbSaveCharacterEntry(charId, { profile: fbSaveProfile, grimoire: fbSaveGrimoire || existingGrimoire, savedAt: fbSaveAt, savedFrom: 'app', portrait: state.characters[charId].portrait || null }).then(function () {
         if (!wasExisting) return fbClaimOwnership(charId);
       });
-    }).then(function () {
+    }).then(function (res) {
+      if (res && res.conflict) {
+        ui.fbConflict = res.conflict;
+        ui.fbBusy = false;
+        render();
+        return;
+      }
       state.characters[charId].savedProfile = cloneDeep(fbSaveProfile);
       state.characters[charId].savedAt = fbSaveAt;
       saveState();

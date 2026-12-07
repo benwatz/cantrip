@@ -1046,6 +1046,32 @@ première implémentation basée sur l'API Google Drive (voir Historique ci-dess
   correspond plus à un seul personnage). `cantrip-admin.html` a en plus `fbLoadMeta()`/
   `fbSaveMeta(meta)` dédiées à `cantrip/_meta` (métadonnées de synchro, admin uniquement).
 
+**Garde-fou de date (décembre 2026)** — suite à une perte de données : l'outil admin, resté sur une
+copie locale périmée, a écrasé sur Firebase une montée de niveau sauvegardée depuis l'app.
+`performFbSave()` (app) et `fbSavePersonnage()` (admin) lisent déjà l'entrée distante avant
+d'écrire ; ils comparent désormais son `savedAt` à la **référence de synchro** de l'appareil/outil,
+et si Firebase est plus récent **n'écrivent rien** et ouvrent une fenêtre de conflit : **Charger**
+(action par défaut), **Écraser** (exige une seconde confirmation explicite, puis rejoue la
+sauvegarde en mode forcé), **Annuler**. La fenêtre indique la date distante et l'origine
+(`savedFrom`).
+- Référence : app = `state.characters[charId].savedAt` (posé par `performFbSave`/`performFbLoad`) ;
+  admin = `state.syncedAt[charId]` (persisté dans son `localStorage`, posé par `doFbLoadPersonnage`
+  et après chaque sauvegarde réussie ; absent = traité comme 0, donc un premier "Sauvegarder"
+  sans "Charger" préalable est bloqué si Firebase a un `savedAt`).
+- Nouveau champ `savedFrom` (`'app'` | `'admin'`) écrit dans `cantrip/{charId}` ; absent sur les
+  anciennes entrées -> "origine inconnue". Pas de contrôle si l'entrée distante n'a pas de
+  `savedAt` numérique.
+- App : `ui.fbConflict`, `renderFbConflictModal()`, actions `fb-conflict-*`. Admin :
+  `showFbConflictDialog()` (modale `.modal-backdrop` créée à la volée), `doFbLoadPersonnage()`/
+  `doFbSavePersonnage(charId, force)`.
+- **Limites connues** : lecture puis écriture non atomiques (pas de transaction RTDB), une écriture
+  concurrente dans cet intervalle de quelques centaines de ms n'est pas détectée ; aucune fusion
+  (on choisit une version entière) ; "Sauvegarder" depuis l'admin remet toujours PV/emplacements
+  utilisés à zéro (profil "frais", voir section Outil admin).
+- Test de non-régression (`tests/sync-guard.test.js`, `node` avec Playwright) : scénario de l'incident avec un Firebase simulé partagé entre les deux
+  pages (Playwright, `file://`, SDK Firebase remplacé par un stub dont `ref().once/set` passent par
+  `context.exposeFunction`) — à rejouer si on touche à ces fonctions.
+
 **Historique : migration depuis Google Drive (2026-08-07).** L'implémentation initiale (2026-07-23)
 stockait `bdd.json` sur Google Drive via l'API REST + OAuth (`drive` scope, dossier "Cantrip"
 auto-créé). Remplacée par Firebase à la demande explicite de l'utilisateur. Toutes les fonctions et
