@@ -189,14 +189,13 @@ réécriture complète de `innerHTML` à chaque changement (pas de diffing, pas 
 3. **Grimoire** (`renderGrimoire()`) — affiche les capacités du personnage (sorts par niveau +
    capacités de classe et dons), regroupées par section avec badge de type d'action coloré
    (Action/Bonus/Réaction/Rituel/Passif...), niveau, portée/durée et note d'usage en italique.
-   Contenu par défaut **codé en dur** dans `index.html` (pas dans `state`) pour Calix et Deneor —
-   `SPELLBOOK` pour Calix Noctavel, `DENEOR_SPELLBOOK` pour Deneor Sentariel — mais peut être
-   **remplacé par une version éditée** stockée dans `state.characters[id].grimoire` (voir
-   `characterGrimoire(charId)` : préfère `state.characters[charId].grimoire` s'il existe, sinon
-   retombe sur `SPELLBOOK`/`DENEOR_SPELLBOOK` pour ces deux IDs précisément, sinon (tout futur
-   personnage créé dynamiquement) sur un grimoire vide `{ sections: [] }` — ne jamais retomber sur
-   le grimoire d'un des deux personnages historiques pour un ID inconnu, piège corrigé en août
-   2026 en prévision d'un futur CRUD personnages). `activeSpellbook()` = `characterGrimoire(state
+   **Firebase fait foi (décembre 2026)** : plus aucun grimoire codé en dur (`SPELLBOOK`/
+   `DENEOR_SPELLBOOK` supprimés, ainsi que `SEED_CALIX`/`SEED_DENEOR` côté admin). Le contenu vient de
+   `state.characters[id].grimoire`, rapatrié par "Charger ce personnage" ou édité en jeu (voir
+   `characterGrimoire(charId)` : renvoie ce grimoire s'il existe, sinon un grimoire vide
+   `{ sections: [] }`). Tant qu'il est vide, la page affiche « Aucun grimoire sur cet appareil.
+   ... Charger ce personnage ». Avant ce changement, une installation neuve ou jamais chargée
+   retombait sur le contenu du code ; ce n'est plus le cas. `activeSpellbook()` = `characterGrimoire(state
    .activeCharacterId)`. Édition possible depuis Paramètres → "Gérer le Grimoire" (voir section
    Paramètres ci-dessous) ; voir `specifications_jdr_mobile_v2.md` section 7.3 pour la spec
    d'origine (obsolète sur plusieurs points depuis, notamment la préparation de sorts, voir
@@ -449,10 +448,9 @@ réécriture complète de `innerHTML` à chaque changement (pas de diffing, pas 
      Modifier/Annuler/Valider que "Paramétrer les statistiques" (`ui.settingsGrimoireEditing` /
      `ui.settingsGrimoireDraft`, aucun `saveState()` avant "Valider"). Au premier tap sur
      "Modifier", le brouillon est initialisé depuis `characterGrimoire(state.activeCharacterId)`
-     (donc, pour Calix/Deneor n'ayant encore jamais été édités, une copie de `SPELLBOOK`/
-     `DENEOR_SPELLBOOK`) — "Valider" écrit ce brouillon dans `state.characters[...].grimoire`, ce
-     qui fait définitivement basculer ce personnage du contenu codé en dur vers un contenu piloté
-     par `state` (cohérent avec `characterGrimoire()`, voir section Grimoire plus haut). Structure
+     (grimoire chargé ou édité, vide sinon) — "Valider" écrit ce brouillon dans
+     `state.characters[...].grimoire` (cohérent avec `characterGrimoire()`, voir section Grimoire
+     plus haut). Structure
      éditée : liste de sections (`title`, `levelTag` — étiquette courte type "Niv. 1"/"Classe",
      `level` — 0-9 ou `'classe'`, sélecteur `<select>`) contenant chacune une liste de sorts
      (`name`, `type`, `range`, `desc`, `note`) ; sections et sorts réordonnables
@@ -1072,6 +1070,12 @@ sauvegarde en mode forcé), **Annuler**. La fenêtre indique la date distante et
   l'avertissement au `confirm()`, la fenêtre de conflit l'affiche en rouge et redemande confirmation
   avant son "Charger". **Ordre de travail correct dans l'outil** : Charger, puis éditer, puis
   Sauvegarder (jamais Charger après avoir édité). Test : `tests/admin-unsaved-warning.test.js`.
+- **Grimoire vide (admin, 2026-12-08)** : sans grimoire de départ, un navigateur neuf a un grimoire local
+  vide ; `doFbSavePersonnage()` refuse toujours d'écrire (même après "Écraser") un grimoire local sans
+  aucun sort quand Firebase en contient (toast "Utilisez Charger"). Test :
+  `tests/firebase-reference.test.js`. **Vérifié sur le Firebase réel le 2026-12-08** : tous les sorts
+  du code de Calix y figuraient (plus "Soins de groupe", niveau 5) ; seule "Aura de bravoure" de Deneor
+  n'y était pas (retirée avec le code).
 - **Limites connues** : lecture puis écriture non atomiques (pas de transaction RTDB), une écriture
   concurrente dans cet intervalle de quelques centaines de ms n'est pas détectée ; aucune fusion
   (on choisit une version entière) ; "Sauvegarder" depuis l'admin remet toujours PV/emplacements
@@ -1169,8 +1173,8 @@ du fichier, devenu mort.
   correctif, "Réinitialiser les Personnages" effaçait aussi les personnages créés via ce bouton.
 - `.adm-toolbar` (`renderPanelToolbar()`, remplace l'ancien `#sidePanel` "Comment ça marche" à côté
   du mockup téléphone) : actions rapides contextuelles au mode affiché ("Gérer les niveaux" /
-  "Réinitialiser le Grimoire" en mode Grimoires, "Réinitialiser les Personnages" en mode
-  Personnages, rien en mode Accès) plus un `<details class="adm-help">` replié par défaut pour
+  "Réinitialiser les Personnages" en mode Personnages ; le bouton "Réinitialiser le Grimoire" a
+  été retiré en décembre 2026, plus de grimoire de départ vers lequel revenir ; rien en mode Accès) plus un `<details class="adm-help">` replié par défaut pour
   l'explication longue (autrefois toujours visible dans le panneau latéral, jugée trop encombrante
   en continu).
 - Contenu (`.adm-content`, une seule colonne, `max-width:640px` centrée même en large desktop —
@@ -1259,15 +1263,15 @@ synchronisée ici.
 
 Ancien flux retiré (juillet 2026) : l'outil publiait auparavant directement sur GitHub (bouton
 "Publier", token GitHub PAT stocké en `localStorage`, commit direct sur `master` via l'API GitHub
-Contents) pour réécrire les blocs `SPELLBOOK`/`DENEOR_SPELLBOOK` et
-`calixDefaultProfile()`/`deneorDefaultProfile()` codés en dur dans `index.html` (le contenu par
+Contents) pour réécrire les anciens blocs de grimoire codés en dur et
+`calixDefaultProfile()`/`deneorDefaultProfile()` dans `index.html` (le contenu par
 défaut des nouvelles installations/réinitialisations). Ce flux a été retiré au profit de la seule
 synchronisation cloud ci-dessus (Google Drive à l'origine, migrée vers Firebase en août 2026 — voir
 section Firebase), qui couvre le besoin réel (mettre à jour le personnage utilisé en jeu) sans
-passer par un commit Git. **Conséquence** : les valeurs par défaut codées en dur
-(`calixDefaultProfile`/`deneorDefaultProfile`/`SPELLBOOK`/`DENEOR_SPELLBOOK` dans `index.html`) ne
-sont plus modifiables depuis l'outil admin — seule une édition manuelle de `index.html` (ou la
-resynchro cloud au premier lancement) les fait évoluer désormais.
+passer par un commit Git. **Conséquence** : les profils par défaut codés en dur
+(`calixDefaultProfile`/`deneorDefaultProfile` dans `index.html`) ne sont plus modifiables depuis
+l'outil admin — seule une édition manuelle de `index.html` (ou la resynchro cloud) les fait évoluer.
+Les grimoires, eux, ne sont plus codés en dur du tout (voir section Grimoire).
 
 Le thème visuel (`data-theme`, voir section Thèmes plus haut) est posé sur `document.documentElement`
 (pas sur `<body>`) pour matcher les sélecteurs CSS `:root[data-theme="deneor"]` — bug corrigé

@@ -386,141 +386,10 @@
 var STORAGE_KEY = 'cantrip_admin_grimoire_v1';
 
 // ---- seed data (copie exacte des grimoires actuels de Cantrip) ----
-  var SEED_CALIX = {
-    sections: [
-      {
-        title: "Sorts mineurs (niveau 0)",
-        levelTag: "Niv. 0",
-        level: 0,
-        spells: [
-          { name: "Moquerie cruelle", type: "ACTION", range: "18m", desc: "Jet de sauvegarde de Sagesse ou 1d4 dégâts psychiques + désavantage au prochain jet d'attaque de la cible.", note: "Fonctionne si la cible entend (sans comprendre). 2d4 au niveau 5, 3d4 au niveau 11." },
-          { name: "Main de mage", type: "ACTION", range: "9m", desc: "Main spectrale : manipule des objets, ouvre des portes non verrouillées, range ou récupère un objet. Dure 1 minute.", note: "Ne peut pas attaquer ni porter plus de 5 kg." },
-          { name: "Message", type: "ACTION", range: "36m", desc: "Murmure secret à une cible visible. Elle peut répondre. Traverse les obstacles (sauf métal/plomb).", note: "Durée : 1 round. La cible seule entend." },
-          { name: "Thaumaturgie", type: "ACTION", range: "Illimitée", desc: "Effets mineurs : voix amplifiée, flammes, tremblements, portes. Durée 1 minute.", note: "Ascendance infernale." }
-        ]
-      },
-      {
-        title: "Niveau 1",
-        levelTag: "Niv. 1",
-        level: 1,
-        spells: [
-          { name: "Fou rire de Tasha", type: "ACTION", range: "9m · Conc. 1 min", desc: "Jet de sauvegarde de Sagesse ou la cible tombe à terre, incapable d'agir. Nouveau jet en fin de tour ou après des dégâts.", note: "Inefficace si Intelligence 4 ou moins." },
-          { name: "Identification", type: "RITUEL 1 MIN", range: "Contact", desc: "Révèle les propriétés d'un objet magique (charges, sorts) ou les sorts actifs sur une créature.", note: "Utilisable sans emplacement en rituel. Nécessite une perle à 100 po + une plume de hibou." },
-          { name: "Lueurs féeriques", type: "ACTION", range: "18m · Conc. 1 min", desc: "Cube de 6m : jet de sauvegarde de Dextérité ou les créatures sont illuminées. Avantage sur toutes les attaques contre elles. Annule l'invisibilité.", note: "Idéal au tour 1 si les ennemis sont groupés." },
-          { name: "Mot de guérison", type: "BONUS", range: "18m", desc: "Soigne 1d4 + Cha à distance. +1d4 par niveau supérieur. Relève un allié à 0 PV sans avoir à s'approcher.", note: "Priorité si un allié tombe. Permet d'agir aussi en action ce tour." },
-          { name: "Soins", type: "ACTION", range: "Contact", desc: "Soigne 1d8 + Cha au toucher. +1d8 par niveau supérieur.", note: "Nécessite de s'approcher. Préférer Mot de guérison en combat." }
-        ]
-      },
-      {
-        title: "Niveau 2",
-        levelTag: "Niv. 2",
-        level: 2,
-        spells: [
-          { name: "Image miroir", type: "ACTION", range: "Personnel · 1 min", desc: "3 doubles illusoires. Les attaques sont redirigées sur 1d20 : 6+ (3 doubles) / 8+ (2) / 11+ (1). CA du double = 10 + mod. Dex.", note: "Défense passive, pas de concentration." },
-          { name: "Représailles infernales", type: "RÉACTION", range: "Portée", desc: "Quand blessée par une créature visible : 2d10 dégâts de feu à la cible. Jet de sauvegarde de Dextérité, demi-dégâts si réussi.", note: "Ascendance infernale. 1x / repos long. Lancé comme un sort de niveau 2. Disponible dès le niveau 3." },
-          { name: "Silence", type: "ACTION", range: "36m · Conc. 10 min", desc: "Sphère de 6m : aucun son, immunité au tonnerre. Impossible de lancer des sorts à composante verbale dans la zone.", note: "Rituel possible. Bloque les lanceurs de sorts ennemis." },
-          { name: "Ténèbres", type: "ACTION", range: "60m · Conc. 10 min", desc: "Sphère de 4,5m de ténèbres magiques. Bloque la vision normale et la vision dans le noir.", note: "Ascendance infernale. 1x / repos long. Disponible dès le niveau 5." }
-        ]
-      },
-      {
-        title: "Niveau 3",
-        levelTag: "Niv. 3",
-        level: 3,
-        spells: [
-          { name: "Communication à distance", type: "ACTION", range: "Illimitée", desc: "Message de 25 mots à une créature connue, n'importe où. Elle peut répondre immédiatement.", note: "5% d'échec si sur un autre plan d'existence." },
-          { name: "Hâte", type: "ACTION", range: "9m · Conc. 1 min", desc: "Cible : vitesse x2, +2 CA, avantage aux jets de Dextérité, action supplémentaire (1 attaque / Foncer / Désengager / Se cacher / Utiliser un objet).", note: "À la fin : léthargie 1 tour. Protéger sa concentration absolument." },
-          { name: "Mot de guérison de groupe", type: "BONUS", range: "18m", desc: "Jusqu'à 6 créatures visibles récupèrent chacune 1d4 + Cha. +1d4 par niveau au-delà du 3.", note: "Idéal si plusieurs alliés sont faibles simultanément." },
-          { name: "Retour à la vie", type: "ACTION", range: "Contact", desc: "Ramène une créature morte depuis moins d'une minute à 1 PV.", note: "Consomme des diamants (300 po). Ne restaure pas les membres perdus." }
-        ]
-      },
-      {
-        title: "Niveau 4",
-        levelTag: "Niv. 4",
-        level: 4,
-        spells: [
-          { name: "Porte dimensionnelle", type: "ACTION", range: "150m", desc: "Téléportation vers un endroit visible, visualisé ou décrit. Peut emmener 1 créature consentante à 1,5m.", note: "Échec + 4d6 dégâts si la destination est occupée." }
-        ]
-      },
-      {
-        title: "Capacités de classe et dons",
-        levelTag: "Classe",
-        level: 'classe',
-        spells: [
-          { name: "Inspiration bardique", type: "BONUS", range: "18m", desc: "Donne 1d6 (d8 dès niveau 5) à une créature. Elle ajoute le dé à un jet après le lancer, avant l'annonce du MD.", note: "Utilisations = mod. Cha. Recharge à un repos long (repos court dès niveau 5)." },
-          { name: "Mots cinglants", type: "RÉACTION", range: "18m", desc: "Après un jet (attaque/carac./dégâts) d'une créature : dépense 1 inspiration bardique, soustrait le dé du résultat.", note: "Avant l'annonce du MD. Inefficace si la cible ne peut pas entendre ou est immunisée aux charmes." },
-          { name: "Chant reposant", type: "REPOS COURT", range: "–", desc: "Les alliés qui dépensent des dés de vie lors d'un repos court récupèrent +1d6 PV supplémentaires.", note: "Passe à 1d8 au niveau 9, 1d10 au niveau 13, 1d12 au niveau 17." },
-          { name: "Meneur exaltant", type: "10 MIN", range: "9m", desc: "Jusqu'à 6 créatures gagnent des PV temporaires = niveau + mod. Cha. Recharge à un repos court ou long.", note: "Prérequis : Cha 13+. Idéal avant un combat anticipé." },
-          { name: "Chercheur", type: "PASSIF", range: "–", desc: "Si une information est inconnue : Calix sait généralement où ou auprès de qui la trouver.", note: "Background Sage. Le MD décide si l'information est accessible." }
-        ]
-      }
-    ]
-  };
-
-  // ---- grimoire (Deneor Sentariel — Paladin, Serment des Anciens) ----
-  // alwaysAvailable: sort de serment, jamais dans la liste préparable (voir renderGrimoireSection / renderGrimoire).
-  var SEED_DENEOR = {
-    sections: [
-      {
-        title: "Niveau 1",
-        levelTag: "Niv. 1",
-        level: 1,
-        spells: [
-          { name: "Frappe piégeuse", type: "BONUS", range: "Personnel · Conc. 1 min", alwaysAvailable: true, desc: "Prochaine attaque au corps à corps touchée : des lianes épineuses entravent la cible (JS Force, avantage si taille G+) et infligent 1d6 perforant au début de chacun de ses tours.", note: "Sort de serment, toujours préparé. Combine bien avec Châtiment divin sur la même attaque." },
-          { name: "Communication avec les animaux", type: "RITUEL", range: "Personnel · 10 min", alwaysAvailable: true, desc: "Comprend et communique verbalement avec les bêtes pendant la durée ; leurs réponses restent limitées par leur intelligence.", note: "Utile pour interroger un témoin animal ou calmer une monture affolée. Lançable en rituel, sans consommer d'emplacement." },
-          { name: "Bénédiction", type: "ACTION", range: "9m · Conc. 1 min", desc: "Jusqu'à 3 créatures ajoutent 1d4 à leurs jets d'attaque et de sauvegarde pendant la durée.", note: "Excellent avant un affrontement anticipé, peu coûteux en concentration." },
-          { name: "Bouclier de la foi", type: "BONUS", range: "18m · Conc. 10 min", desc: "+2 CA pour une créature choisie à portée.", note: "Bon réflexe de protection rapide sur un allié ou soi-même en début de combat." },
-          { name: "Cérémonie", type: "RITUEL", range: "Contact (cible à 3m)", desc: "Rite religieux au choix : purifie l'eau, restaure un alignement changé, accorde +1d4 aux caractéristiques ou sauvegardes pendant 24h, protège un cadavre de la non-mort, ou +2 CA à des époux pendant 7 jours.", note: "Sort ritualisé et narratif : utile hors combat pour marquer des moments importants ou préparer une bénédiction longue durée." },
-          { name: "Châtiment calcinant", type: "BONUS", range: "Personnel · Conc. 1 min", desc: "Prochaine attaque au corps à corps touchée : +1d6 feu et la cible brûle (1d6 feu en début de tour, JS Constitution pour éteindre).", note: "Dégâts répartis dans le temps : utile pour maintenir de la pression sans dépenser plusieurs tours." },
-          { name: "Châtiment courroucé", type: "BONUS", range: "Personnel · Conc. 1 min", desc: "Prochaine attaque au corps à corps touchée : +1d6 psychique et JS Sagesse ou cible effrayée jusqu'à la fin du sort.", note: "Bon choix contre une cible dangereuse à mettre à distance sans la tuer." },
-          { name: "Châtiment tonitruant", type: "BONUS", range: "Personnel · Conc. 1 min", desc: "Première attaque au corps à corps touchée : +2d6 tonnerre et JS Force ou la cible est repoussée de 3m et tombe à terre.", note: "Utile pour écarter une cible d'un bord de gouffre ou d'un allié à terre." },
-          { name: "Détection de la magie", type: "RITUEL", range: "Personnel · Conc. 10 min", desc: "Détecte les auras magiques dans un rayon de 9m et permet d'identifier l'école de magie d'un objet ou d'une créature visible.", note: "Bloqué par 30cm de pierre, 2,5cm de métal, une feuille de plomb ou 90cm de bois/terre." },
-          { name: "Détection du mal et du bien", type: "ACTION", range: "Personnel · Conc. 10 min", desc: "Détecte la présence et la localisation des aberrations, célestes, élémentaires, fées, fiélons et morts-vivants dans un rayon de 9m.", note: "Utile en reconnaissance avant d'ouvrir une porte suspecte." },
-          { name: "Détection du poison et des maladies", type: "RITUEL", range: "Personnel · Conc. 10 min", desc: "Détecte poisons, créatures venimeuses et maladies dans un rayon de 9m, avec leur type.", note: "À lancer avant de goûter un aliment suspect ou de fouiller une zone infestée." },
-          { name: "Duel forcé", type: "BONUS", range: "9m · Conc. 1 min", desc: "JS Sagesse ou la cible a désavantage aux attaques contre toute autre créature que le lanceur et est freinée si elle s'éloigne de plus de 9m.", note: "Idéal pour protéger les alliés fragiles en isolant la cible principale. Prend fin si le lanceur attaque quelqu'un d'autre." },
-          { name: "Faveur divine", type: "BONUS", range: "Personnel · Conc. 1 min", desc: "Les attaques à l'arme infligent +1d4 dégâts radiants pendant la durée.", note: "Se déclenche à chaque attaque réussie tant que la concentration tient : bon complément passif en combat prolongé." },
-          { name: "Héroïsme", type: "ACTION", range: "Contact · Conc. 1 min", desc: "La cible consentante est immunisée à l'effroi et gagne des PV temporaires = mod. de caractéristique à chaque début de tour.", note: "À poser sur un allié fragile juste avant un combat contre une créature qui inflige la peur." },
-          { name: "Injonction", type: "ACTION", range: "18m", desc: "JS Sagesse ou la cible exécute un mot au prochain tour (Approche / Lâche / Fuis / Tombe / Halte). Sans effet sur les morts-vivants ou si la cible ne comprend pas.", note: "Utile pour désarmer un adversaire ou l'éloigner d'un allié à terre." },
-          { name: "Protection contre le mal et le bien", type: "ACTION", range: "Contact · Conc. 10 min", desc: "La cible consentante bénéficie d'un désavantage imposé aux attaques des aberrations/célestes/élémentaires/fées/fiélons/morts-vivants contre elle, et d'une protection contre la charme/l'effroi/la possession par ces types.", note: "À réserver aux combats identifiés contre ces familles de créatures : inefficace contre humanoïdes et bêtes." },
-          { name: "Purification de nourriture et d'eau", type: "RITUEL", range: "3m", desc: "Purifie toute nourriture et boisson non magique dans une sphère de 1,5m de rayon, retirant poison et maladie.", note: "Réflexe utile en exploration ou en cas de ravitaillement douteux." },
-          { name: "Soins", type: "ACTION", range: "Contact", desc: "Soigne 1d8 + mod. de caractéristique au toucher. Sans effet sur morts-vivants et artificiels.", note: "Nécessite d'être au contact ; prévoir de s'approcher avant de l'utiliser." }
-        ]
-      },
-      {
-        title: "Niveau 2",
-        levelTag: "Niv. 2",
-        level: 2,
-        spells: [
-          { name: "Rayon de lune", type: "ACTION", range: "36m · Conc. 1 min", alwaysAvailable: true, desc: "Colonne de lumière 1,5m de rayon, 12m de haut. JS Constitution ou 2d10 radiants (demi si réussi) à l'entrée ou au début du tour dans la zone. Déplaçable de 18m par action.", note: "Très efficace contre les métamorphes, qui subissent le JS avec désavantage et sont forcés de reprendre forme." },
-          { name: "Foulée brumeuse", type: "BONUS", range: "Personnel", alwaysAvailable: true, desc: "Téléportation instantanée jusqu'à 9m vers un espace libre visible.", note: "Réserver comme dégagement d'urgence ou pour refermer la distance sur un lanceur de sorts ennemi." },
-          { name: "Aide", type: "ACTION", range: "9m", desc: "Jusqu'à 3 créatures gagnent +5 PV max et actuels pendant 8 heures.", note: "À lancer avant un combat difficile plutôt qu'en réaction à des dégâts déjà subis." },
-          { name: "Appel de destrier", type: "10 MIN", range: "9m", desc: "Invoque un esprit sous forme de monture liée (cheval, poney, chameau, élan ou molosse) de type céleste, fée ou fiélon.", note: "Le lien permet une télépathie à 1,5km et de partager certains sorts lancés sur le cavalier. Réinvocable à volonté hors combat." },
-          { name: "Arme magique", type: "BONUS", range: "Contact · Conc. 1h", desc: "Une arme non magique touchée devient +1 aux jets d'attaque et de dégâts. +2 avec un emplacement de niveau 4+, +3 avec un emplacement de niveau 6+.", note: "Surtout utile contre les créatures résistantes aux armes non magiques." },
-          { name: "Châtiment révélateur", type: "BONUS", range: "Personnel · Conc. 1 min", desc: "Prochaine attaque touchée : +2d6 radiants, la cible devient visible et émet une lumière l'empêchant de redevenir invisible.", note: "Réponse directe à une cible invisible ou susceptible de se dissimuler." },
-          { name: "Localisation d'objet", type: "ACTION", range: "Personnel · Conc. 10 min", desc: "Ressent la direction d'un objet connu (déjà vu de près) ou du plus proche objet d'un type donné, jusqu'à 300m.", note: "Bloqué par une feuille de plomb sur la ligne de mire." },
-          { name: "Protection contre le poison", type: "ACTION", range: "Contact", desc: "Neutralise un poison actif sur la cible ; pour 1h, avantage aux JS contre le poison et résistance aux dégâts de poison.", note: "À garder en réserve pour contrer les effets de statut plutôt que les dégâts bruts." },
-          { name: "Restauration partielle", type: "ACTION", range: "Contact", desc: "Met fin à un des états suivants sur la cible : aveuglement, surdité, paralysie, empoisonnement.", note: "Sort de dépannage rapide en combat, sans nécessiter de repos." },
-          { name: "Zone de vérité", type: "ACTION", range: "18m", desc: "Sphère de 4,5m : JS Charisme ou impossibilité de mentir délibérément dans la zone pendant 10 minutes.", note: "Très utile en interrogatoire, mais la cible reste consciente de l'effet et peut esquiver les questions." }
-        ]
-      },
-      {
-        title: "Capacités de classe et dons",
-        levelTag: "Classe",
-        level: 'classe',
-        spells: [
-          { name: "Serment des Anciens (préceptes)", type: "SERMENT", range: "—", desc: "Entretenir la lumière et repousser les ténèbres où qu'elles s'étendent ; nourrir la vie, la joie et la beauté du monde ; se délecter de l'art, du rire et de la nature ; protéger ce qui est précieux contre la destruction et la corruption.", note: "Préceptes du serment : un repère de roleplay, pas une règle mécanique." },
-          { name: "Sens divin", type: "ACTION", range: "18m", desc: "Détecte la présence de célestes, fiélons ou morts-vivants non cachés pendant 1 round. Utilisations = 1 + mod. Cha.", note: "Recharge à chaque repos long. À utiliser en entrant dans une zone suspecte." },
-          { name: "Imposition des mains", type: "ACTION", range: "Contact", desc: "Réserve de PV = niveau x 5. Restaure des PV au toucher, ou dépense 5 PV pour guérir une maladie ou un poison.", note: "Se recharge intégralement à chaque repos long ; répartir la réserve sur plusieurs cibles si besoin." },
-          { name: "Châtiment divin", type: "ACTION", range: "Contact", desc: "Dépense un emplacement de sort pour infliger 2d8 dégâts radiants supplémentaires (+1d8/niveau au-delà de 1, max 5d8) sur une attaque au corps à corps réussie. +1d8 si la cible est morte-vivante ou fiélon.", note: "À réserver aux coups importants : consomme un emplacement qui ne sert alors plus à lancer un sort." },
-          { name: "Santé divine", type: "PASSIF", range: "–", desc: "Immunité totale aux maladies.", note: "Purement passif, aucune action requise." },
-          { name: "Aura de protection", type: "PASSIF", range: "3m (9m niv.18)", desc: "Le lanceur et les alliés proches gagnent un bonus aux jets de sauvegarde égal au mod. Cha (min. +1), tant que le lanceur n'est pas neutralisé.", note: "Dès le niveau 6. Se positionner au centre du groupe pour en faire profiter le plus d'alliés possible." },
-          { name: "Aura de bravoure", type: "PASSIF", range: "3m (9m niv.18)", desc: "Le lanceur et les alliés proches sont immunisés à l'effroi tant que le lanceur reste conscient.", note: "Dès le niveau 10. Même portée et règles de cumul que l'Aura de protection : les deux se complètent naturellement." },
-          { name: "Colère de la nature (Canalisation)", type: "ACTION", range: "3m", desc: "Des lianes spectrales entourent une créature visible. JS Force ou Dextérité (au choix de la cible) ou entravé ; nouveau JS à chaque fin de tour pour se libérer.", note: "1x par repos court ou long (partagé avec Repousser les infidèles). Bon contrôle d'une cible isolée." },
-          { name: "Repousser les infidèles (Canalisation)", type: "ACTION", range: "9m", desc: "Chaque fée ou fiélon dans le rayon qui entend doit réussir un JS Sagesse ou fuir pendant 1 minute ou jusqu'à subir des dégâts.", note: "Très situationnel : n'affecte ni les morts-vivants ni les humanoïdes." },
-          { name: "Aura de protection contre la magie", type: "PASSIF", range: "3m (9m niv.18)", desc: "Le lanceur et ses alliés proches bénéficient d'une résistance aux dégâts infligés par les sorts.", note: "Dès le niveau 7. Purement passif : se positionner près du groupe avant le combat." }
-        ]
-      }
-    ]
-  };
+  // Les grimoires de départ (SEED_CALIX/SEED_DENEOR) ont été retirés : Firebase fait foi, un "Charger"
+  // rapatrie le grimoire. Tant que rien n'est chargé, le grimoire de chaque personnage est vide.
+  var SEED_CALIX = { sections: [] };
+  var SEED_DENEOR = { sections: [] };
 
 
 // ---- seed profiles (copie exacte de calixDefaultProfile()/deneorDefaultProfile() dans index.html,
@@ -1669,16 +1538,6 @@ function deleteCurrentSection() {
 }
 
 // ---- reset ----
-function resetGrimoire() {
-  if (!confirm('Reinitialiser vos modifications de Grimoire et repartir des donnees actuellement en ligne dans Cantrip ? Cette action efface vos ajouts non exportes.')) return;
-  var fresh = cloneSeed();
-  state.calix = fresh.calix;
-  state.deneor = fresh.deneor;
-  saveState();
-  ui.activeLevel = null;
-  render();
-  showToast('Grimoire reinitialise');
-}
 function resetPersonnage() {
   if (!confirm('Reinitialiser vos modifications de Personnage (les deux) et repartir des donnees actuellement en ligne dans Cantrip ? Cette action efface vos ajouts non exportes.')) return;
   // Ne touche que Calix/Deneor (les seuls à avoir un seed) : ne pas écraser les profils des
@@ -1704,13 +1563,11 @@ function renderPanelToolbar() {
   if (ui.mode === 'grimoire') {
     toolbar.innerHTML =
       '<button class="btn small" id="btnAddLevel">Gérer les niveaux</button>' +
-      '<button class="btn small" id="btnResetMode">Réinitialiser le Grimoire</button>' +
       '<details class="adm-help" style="flex-basis:100%;">' +
         '<summary>Comment ça marche</summary>' +
         '<p>Ce panneau reproduit le rendu du Grimoire dans Cantrip. Cliquez sur un sort pour le modifier, ou sur le bouton + pour en ajouter un au niveau affiché. Les modifications sont sauvegardées automatiquement dans ce navigateur ; utilisez "Charger"/"Sauvegarder" ci-dessous pour synchroniser via Firebase, la source que l\'app utilise en jeu.</p>' +
       '</details>';
     document.getElementById('btnAddLevel').addEventListener('click', openLevelModal);
-    document.getElementById('btnResetMode').addEventListener('click', resetGrimoire);
   } else {
     toolbar.innerHTML =
       '<button class="btn small" id="btnResetMode">Réinitialiser les Personnages</button>' +
@@ -2463,6 +2320,12 @@ function doFbSavePersonnage(charId, force) {
       showFbConflictDialog(charId, existingEntry.savedAt, typeof existingEntry.savedFrom === 'string' ? existingEntry.savedFrom : null);
       return { conflict: true };
     }
+    // Garde-fou grimoire vide : sans grimoire de depart dans le code, un grimoire local vide
+    // (navigateur neuf, jamais charge) effacerait celui de Firebase, meme apres "Ecraser".
+    var localSpellCount = (state[charId] || []).reduce(function (n, sec) { return n + ((sec && sec.spells) ? sec.spells.length : 0); }, 0);
+    var remoteSections = (existingEntry && existingEntry.grimoire && Array.isArray(existingEntry.grimoire.sections)) ? existingEntry.grimoire.sections : [];
+    var remoteSpellCount = remoteSections.reduce(function (n, sec) { return n + ((sec && sec.spells) ? sec.spells.length : 0); }, 0);
+    if (localSpellCount === 0 && remoteSpellCount > 0) return { blocked: true };
     var existingPortrait = (existingEntry && typeof existingEntry === 'object' && typeof existingEntry.portrait === 'string') ? existingEntry.portrait : null;
     var payload = { profile: deriveFullProfile(charId), grimoire: { sections: JSON.parse(JSON.stringify(state[charId])) }, savedAt: Date.now(), savedFrom: 'admin', portrait: existingPortrait };
     // Inventaire (onglet "Sac" de l'app) : cet outil ne l'edite pas, on reporte donc celui deja
@@ -2484,6 +2347,7 @@ function doFbSavePersonnage(charId, force) {
     });
   }).then(function (res) {
     if (res && res.conflict) { showToast('Sauvegarde annulée : Firebase est plus récent.', true); return; }
+    if (res && res.blocked) { showToast('Sauvegarde refusée : le grimoire local est vide alors que Firebase en contient un. Utilisez Charger.', true); return; }
     showToast('Le personnage a été sauvegardé avec succès.', 'success');
     recordSyncEvent('lastSave', charId);
   }).catch(function (err) {
