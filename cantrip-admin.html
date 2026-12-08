@@ -841,7 +841,8 @@ function cloneSeed() {
     profiles: cloneSeedProfiles(),
     characterOrder: ['calix', 'deneor'],
     characterNames: Object.assign({}, CHARACTER_NAMES),
-    syncedAt: {}
+    syncedAt: {},
+    syncSig: {}
   };
 }
 
@@ -874,6 +875,9 @@ function loadState() {
       // Garde-fou de date : savedAt Firebase de la derniere synchro (chargement ou sauvegarde) de
       // chaque personnage sur cet outil. Absent = jamais synchronise = traite comme 0.
       if (!parsed.syncedAt || typeof parsed.syncedAt !== 'object') parsed.syncedAt = {};
+      // Empreinte (profil + grimoire) de la derniere synchro de chaque personnage, pour detecter les
+      // modifications locales non sauvegardees avant un Charger qui les ecraserait.
+      if (!parsed.syncSig || typeof parsed.syncSig !== 'object') parsed.syncSig = {};
       if (!Array.isArray(parsed.characterOrder) || !parsed.characterOrder.length) parsed.characterOrder = ['calix', 'deneor'];
       if (!parsed.characterNames || typeof parsed.characterNames !== 'object') parsed.characterNames = Object.assign({}, CHARACTER_NAMES);
       parsed.characterOrder.forEach(function (id) {
@@ -2353,9 +2357,29 @@ function renderAccess() {
   if (codexCollapse) codexCollapse.addEventListener('toggle', function () { ui.codexCollapsed = !codexCollapse.open; });
 }
 
+// Empreinte de ce que "Sauvegarder" enverrait pour un personnage (profil + grimoire).
+function syncSignature(charId) {
+  try {
+    return JSON.stringify({ profile: deriveFullProfile(charId), grimoire: state[charId] });
+  } catch (e) { return null; }
+}
+function rememberSyncSignature(charId) {
+  if (!state.syncSig) state.syncSig = {};
+  state.syncSig[charId] = syncSignature(charId);
+}
+// Vrai si la copie locale differe de la derniere synchro, ou si aucune synchro n'a encore eu lieu
+// depuis cet outil (copie locale d'origine inconnue : mieux vaut avertir que perdre des edits).
+function hasUnsavedLocalChanges(charId) {
+  var ref = state.syncSig && state.syncSig[charId];
+  if (!ref) return true;
+  return ref !== syncSignature(charId);
+}
+var UNSAVED_WARNING = 'Attention : cet outil contient des modifications non sauvegard\u00e9es pour ce personnage. Charger les remplacera d\u00e9finitivement par la version de Firebase.';
+
 function fbLoadPersonnage() {
   var charId = ui.activeChar;
-  if (!confirm('Charger "' + characterLabel(charId) + '" ?')) return;
+  var warn = hasUnsavedLocalChanges(charId) ? '\n\n' + UNSAVED_WARNING : '';
+  if (!confirm('Charger "' + characterLabel(charId) + '" ?' + warn)) return;
   doFbLoadPersonnage(charId);
 }
 
@@ -2373,6 +2397,7 @@ function doFbLoadPersonnage(charId) {
     if (entry.grimoire && Array.isArray(entry.grimoire.sections)) state[charId] = entry.grimoire.sections;
     if (!state.syncedAt) state.syncedAt = {};
     state.syncedAt[charId] = typeof entry.savedAt === 'number' ? entry.savedAt : null;
+    rememberSyncSignature(charId);
     saveState();
     render();
     showToast('Le personnage a été chargé avec succès.', 'success');
@@ -2399,11 +2424,16 @@ function showFbConflictDialog(charId, remoteSavedAt, remoteSavedFrom) {
   el.id = 'fbConflictBackdrop';
   function close() { el.remove(); }
   function stepOne() {
+    var unsaved = hasUnsavedLocalChanges(charId);
     el.innerHTML = '<div class="modal"><h3>Firebase est plus r\u00e9cent</h3>' +
       '<p>"' + escapeHtml(characterLabel(charId)) + '" a \u00e9t\u00e9 sauvegard\u00e9 sur Firebase le ' + escapeHtml(formatSyncDate(remoteSavedAt)) + ' (' + escapeHtml(from) + '), apr\u00e8s la derni\u00e8re synchronisation de cet outil. Rien n\'a \u00e9t\u00e9 \u00e9crit. Charger la version Firebase remplace la copie locale de cet outil.</p>' +
+      (unsaved ? '<p style="color:var(--accent-red-text);font-weight:600;">' + UNSAVED_WARNING + ' Annuler laisse tout en l\'\u00e9tat ; \u00c9craser enverrait cette copie sur Firebase.</p>' : '') +
       '<div class="modal-actions"><button class="btn" id="fbcCancel">Annuler</button><button class="btn danger" id="fbcOverwrite">\u00c9craser</button><button class="btn primary" id="fbcLoad">Charger</button></div></div>';
     el.querySelector('#fbcCancel').onclick = close;
-    el.querySelector('#fbcLoad').onclick = function () { close(); doFbLoadPersonnage(charId); };
+    el.querySelector('#fbcLoad').onclick = function () {
+      if (unsaved && !confirm(UNSAVED_WARNING + '\n\nCharger quand m\u00eame ?')) return;
+      close(); doFbLoadPersonnage(charId);
+    };
     el.querySelector('#fbcOverwrite').onclick = stepTwo;
   }
   function stepTwo() {
@@ -2449,6 +2479,7 @@ function doFbSavePersonnage(charId, force) {
     return fbSaveCharacterEntry(charId, payload).then(function () {
       if (!state.syncedAt) state.syncedAt = {};
       state.syncedAt[charId] = payload.savedAt;
+      rememberSyncSignature(charId);
       saveState();
     });
   }).then(function (res) {

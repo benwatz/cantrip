@@ -1064,6 +1064,14 @@ sauvegarde en mode forcé), **Annuler**. La fenêtre indique la date distante et
 - App : `ui.fbConflict`, `renderFbConflictModal()`, actions `fb-conflict-*`. Admin :
   `showFbConflictDialog()` (modale `.modal-backdrop` créée à la volée), `doFbLoadPersonnage()`/
   `doFbSavePersonnage(charId, force)`.
+- **Avertissement de modifications non sauvegardées (admin, 2026-12-08)** : "Charger" remplace la copie
+  locale de l'outil, donc effaçait un sort ajouté juste avant (cas réel : sort de niveau 5 perdu).
+  `state.syncSig[charId]` mémorise l'empreinte (`syncSignature()` = JSON du profil dérivé + grimoire)
+  posée après chaque Charger/Sauvegarder réussi ; `hasUnsavedLocalChanges()` compare, et une
+  empreinte absente (copie d'origine inconnue) compte comme "non sauvegardé". `fbLoadPersonnage()` ajoute
+  l'avertissement au `confirm()`, la fenêtre de conflit l'affiche en rouge et redemande confirmation
+  avant son "Charger". **Ordre de travail correct dans l'outil** : Charger, puis éditer, puis
+  Sauvegarder (jamais Charger après avoir édité). Test : `tests/admin-unsaved-warning.test.js`.
 - **Limites connues** : lecture puis écriture non atomiques (pas de transaction RTDB), une écriture
   concurrente dans cet intervalle de quelques centaines de ms n'est pas détectée ; aucune fusion
   (on choisit une version entière) ; "Sauvegarder" depuis l'admin remet toujours PV/emplacements
