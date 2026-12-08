@@ -797,6 +797,10 @@ function sanitizeAdminProfile(p) {
   });
   if (typeof p.gold !== 'number' || isNaN(p.gold)) p.gold = 0;
   p.gold = clamp(Math.round(p.gold), 0, 10000);
+  // Sorts favoris (etoiles du Grimoire de l'app) : l'outil ne les edite pas mais doit les conserver
+  // a travers Charger/Sauvegarder, sinon chaque sauvegarde admin les effacerait.
+  if (!Array.isArray(p.favoriteSpells)) p.favoriteSpells = [];
+  else p.favoriteSpells = p.favoriteSpells.filter(function (n) { return typeof n === 'string'; });
   // Inventaire : absent des anciennes entrees (et RTDB ne stocke pas un tableau vide) -> [].
   if (!Array.isArray(p.inventory)) p.inventory = [];
   p.inventory = p.inventory.filter(function (it) { return it && typeof it === 'object'; });
@@ -1088,6 +1092,7 @@ function pTextField(label, action, key, value, placeholder) {
 
 function renderPersonnage() {
   var p = personProfile();
+  if (!Array.isArray(p.favoriteSpells)) p.favoriteSpells = [];
   if (!Array.isArray(p.inventory)) p.inventory = [];
 
   var hpHtml = '<div class="psec"><div class="psec-label">Points de vie</div><div class="pgrid3">' +
@@ -1755,6 +1760,7 @@ function deriveFullProfile(charId) {
     abilityScores: JSON.parse(JSON.stringify(p.abilityScores)),
     savingThrows: JSON.parse(JSON.stringify(p.savingThrows)),
     skills: JSON.parse(JSON.stringify(p.skills)),
+    favoriteSpells: (p.favoriteSpells || []).slice(),
     gold: p.gold,
     inventory: JSON.parse(JSON.stringify(p.inventory || []))
   };
@@ -2438,6 +2444,8 @@ function doFbSavePersonnage(charId, force) {
     // repli : jamais synchronise ici (pas de reference) et inventaire local vide alors que Firebase
     // en a un (entree distante sans savedAt, donc non couverte par le garde-fou) -> on le conserve.
     if (!baseline && !payload.profile.inventory.length && existingProfile && Array.isArray(existingProfile.inventory)) payload.profile.inventory = existingProfile.inventory;
+    // Meme repli pour les sorts favoris (edites uniquement dans l'app).
+    if (!baseline && !payload.profile.favoriteSpells.length && existingProfile && Array.isArray(existingProfile.favoriteSpells)) payload.profile.favoriteSpells = existingProfile.favoriteSpells.filter(function (n) { return typeof n === 'string'; });
     return fbSaveCharacterEntry(charId, payload).then(function () {
       if (!state.syncedAt) state.syncedAt = {};
       state.syncedAt[charId] = payload.savedAt;

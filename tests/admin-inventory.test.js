@@ -64,6 +64,20 @@ const STUB = `(function(){
   await adm.selectOption('#charSelect', 'deneor'); await adm.waitForTimeout(200);
   await adm.click('#btnFbSave'); await adm.waitForTimeout(400);
   ok(db['cantrip/deneor'].profile.inventory && db['cantrip/deneor'].profile.inventory[0].name === 'Bouclier', 'entrée sans savedAt : inventaire distant conservé (repli)');
+  // Sorts favoris : conservés par Charger puis Sauvegarder depuis l'admin
+  const f = JSON.parse(JSON.stringify(db['cantrip/calix'])); f.profile.favoriteSpells = ['Soins', 'Bénédiction']; f.savedAt += 5000; f.savedFrom = 'app'; db['cantrip/calix'] = f;
+  await adm.selectOption('#charSelect', 'calix'); await adm.waitForTimeout(200);
+  await adm.click('#btnFbSave'); await adm.waitForTimeout(400);
+  ok(await adm.$('#fbConflictBackdrop') !== null && db['cantrip/calix'].profile.favoriteSpells.length === 2, 'favoris : admin périmé bloqué, favoris intacts');
+  await adm.click('#fbcLoad'); await adm.waitForTimeout(400);
+  await adm.click('#btnFbSave'); await adm.waitForTimeout(400);
+  ok(JSON.stringify(db['cantrip/calix'].profile.favoriteSpells) === JSON.stringify(['Soins', 'Bénédiction']), 'favoris : conservés après Charger puis Sauvegarder admin');
+  // Repli : entrée sans savedAt, jamais synchronisée -> favoris distants conservés
+  await adm.evaluate(() => { var s = JSON.parse(localStorage.getItem('cantrip_admin_grimoire_v1')); s.syncedAt = {}; s.profiles.calix.favoriteSpells = []; localStorage.setItem('cantrip_admin_grimoire_v1', JSON.stringify(s)); });
+  await adm.reload(); await adm.waitForTimeout(800);
+  const g = JSON.parse(JSON.stringify(db['cantrip/calix'])); delete g.savedAt; db['cantrip/calix'] = g;
+  await adm.click('#btnFbSave'); await adm.waitForTimeout(400);
+  ok(db['cantrip/calix'].profile.favoriteSpells.length === 2, 'favoris : repli sur entrée sans savedAt');
   console.log(errors.length ? 'ERREURS: ' + errors.join(' | ') : 'aucune erreur de page');
   console.log(fails ? fails + ' ECHEC(S)' : 'TOUT OK');
   await adm.screenshot({ path: '/tmp/claude-0/s/940887126704/scratchpad/shots/admin-sac.png', fullPage: true });

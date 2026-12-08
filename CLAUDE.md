@@ -1244,6 +1244,10 @@ l'importance du garde-fou de date (un "Charger" préalable reprend l'inventaire 
 repli conservé : aucune référence de synchro pour ce personnage + inventaire local vide + entrée
 distante avec inventaire (cas d'une entrée sans `savedAt`, non couverte par le garde-fou). Test :
 `tests/admin-inventory.test.js`.
+**Sorts favoris** (`profile.favoriteSpells`, étoiles du Grimoire de l'app) : l'outil ne les édite pas
+mais `deriveFullProfile()` les reporte (avant le 2026-12-08 il les omettait, donc chaque "Sauvegarder"
+admin les effaçait sur Firebase). Même repli que l'inventaire pour une entrée sans `savedAt` jamais
+synchronisée ici.
 
 Ancien flux retiré (juillet 2026) : l'outil publiait auparavant directement sur GitHub (bouton
 "Publier", token GitHub PAT stocké en `localStorage`, commit direct sur `master` via l'API GitHub
