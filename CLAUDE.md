@@ -1231,10 +1231,19 @@ L'outil admin n'a aucune notion de portrait dans son UI : `fbSavePersonnage()` l
 l'entrée Firebase existante pour en récupérer `portrait` (choisi côté app, voir section
 Personnages → "Créer un personnage") et le reporte tel quel dans le payload réécrit, plutôt que
 de l'omettre et donc l'effacer silencieusement — même logique de préservation que le grimoire dans
-`performFbSave()` (`index.html`). Même traitement pour l'inventaire (`profile.inventory`, onglet
-"Sac" de l'app, décembre 2026) : l'outil admin ne l'édite pas et `deriveFullProfile()` construit un
-profil "frais" sans lui, donc `fbSavePersonnage()` reporte dans `payload.profile.inventory` celui
-déjà présent sur Firebase plutôt que d'effacer l'inventaire du joueur.
+`performFbSave()` (`index.html`). **Inventaire** (`profile.inventory`, onglet "Sac" de l'app) : depuis décembre 2026, l'outil admin
+l'édite dans le panneau Personnages, section "Sac (inventaire)" (en bas, après l'Or) — ajout/
+suppression (`confirm()`), titre, description, catégorie (mêmes 4 catégories et mêmes bornes que
+l'app : nom 80, description 500, quantité 0..9999), quantité −/+ ou saisie directe, réordonnancement
+▲/▼ (l'app n'a pas d'ordre manuel : elle affiche par catégorie, dans l'ordre du tableau). L'or
+(`profile.gold`) était déjà éditable ici. `deriveFullProfile()` envoie l'inventaire édité ;
+`sanitizeAdminProfile()` le normalise (`INVENTORY_*` dupliquées d'`index.html`) et les profils de
+départ en reçoivent un vide (`seedProfileWithInventory()`). **Conséquence importante** : l'ancien
+report silencieux de l'inventaire distant a disparu — "Sauvegarder" envoie celui de l'outil, d'où
+l'importance du garde-fou de date (un "Charger" préalable reprend l'inventaire du joueur). Seul
+repli conservé : aucune référence de synchro pour ce personnage + inventaire local vide + entrée
+distante avec inventaire (cas d'une entrée sans `savedAt`, non couverte par le garde-fou). Test :
+`tests/admin-inventory.test.js`.
 
 Ancien flux retiré (juillet 2026) : l'outil publiait auparavant directement sur GitHub (bouton
 "Publier", token GitHub PAT stocké en `localStorage`, commit direct sur `master` via l'API GitHub
@@ -1275,7 +1284,7 @@ toute nouvelle machine doit utiliser le nouveau nom ci-dessus.
   aucun formulaire dédié une fois le personnage créé).
 - Sac/inventaire, évolutions écartées de la première version : objets équipés/harmonisés (3 max
   en D&D 5e), poids et charge maximale, objets à charges rechargés via la modale Repos, affichage
-  de consommables dans le Tracker, édition de l'inventaire depuis l'outil admin.
+  de consommables dans le Tracker.
 - Génération d'un `.apk` installable : voie recommandée — passer l'URL GitHub Pages dans
   PWABuilder.com pour générer un APK signé sans installer Android Studio.
 

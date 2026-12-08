@@ -707,16 +707,37 @@ var SEED_PROFILES = {
   }
 };
 
+// Les profils de depart n'ont pas d'inventaire : on en garantit un (tableau vide).
+function seedProfileWithInventory(id) {
+  var p = JSON.parse(JSON.stringify(SEED_PROFILES[id]));
+  if (!Array.isArray(p.inventory)) p.inventory = [];
+  return p;
+}
+
 function cloneSeedProfiles() {
   return {
-    calix: JSON.parse(JSON.stringify(SEED_PROFILES.calix)),
-    deneor: JSON.parse(JSON.stringify(SEED_PROFILES.deneor))
+    calix: seedProfileWithInventory('calix'),
+    deneor: seedProfileWithInventory('deneor')
   };
 }
 
 // Comble/valide un profil (venant d'un import JSON ou d'une ancienne sauvegarde locale de
 // l'outil) sans dépendre de l'app : version allégée de sanitizeProfile() dans index.html (pas de
 // used[]/current, dérivés à l'export uniquement).
+// Inventaire (onglet "Sac" de l'app) : memes categories et bornes que index.html.
+var INVENTORY_CATEGORIES = [
+  { key: 'equipement', label: 'Équipement' },
+  { key: 'consommables', label: 'Consommables' },
+  { key: 'tresors', label: 'Trésors' },
+  { key: 'divers', label: 'Divers' }
+];
+var INVENTORY_MAX_QTY = 9999;
+var INVENTORY_NAME_MAX = 80;
+var INVENTORY_DESC_MAX = 500;
+function isInventoryCategory(key) {
+  return INVENTORY_CATEGORIES.some(function (c) { return c.key === key; });
+}
+
 function sanitizeAdminProfile(p) {
   if (!p || typeof p !== 'object') p = {};
   if (!p.hp || typeof p.hp !== 'object') p.hp = { current: 10, max: 10, temp: 0 };
@@ -776,6 +797,19 @@ function sanitizeAdminProfile(p) {
   });
   if (typeof p.gold !== 'number' || isNaN(p.gold)) p.gold = 0;
   p.gold = clamp(Math.round(p.gold), 0, 10000);
+  // Inventaire : absent des anciennes entrees (et RTDB ne stocke pas un tableau vide) -> [].
+  if (!Array.isArray(p.inventory)) p.inventory = [];
+  p.inventory = p.inventory.filter(function (it) { return it && typeof it === 'object'; });
+  p.inventory.forEach(function (it) {
+    if (typeof it.id !== 'string' || !it.id) it.id = generateAdminId();
+    if (typeof it.name !== 'string' || !it.name.trim()) it.name = 'Objet';
+    it.name = it.name.slice(0, INVENTORY_NAME_MAX);
+    if (typeof it.desc !== 'string') it.desc = '';
+    it.desc = it.desc.slice(0, INVENTORY_DESC_MAX);
+    if (typeof it.qty !== 'number' || isNaN(it.qty)) it.qty = 1;
+    it.qty = clamp(Math.round(it.qty), 0, INVENTORY_MAX_QTY);
+    if (!isInventoryCategory(it.category)) it.category = 'divers';
+  });
   return p;
 }
 
@@ -1054,6 +1088,7 @@ function pTextField(label, action, key, value, placeholder) {
 
 function renderPersonnage() {
   var p = personProfile();
+  if (!Array.isArray(p.inventory)) p.inventory = [];
 
   var hpHtml = '<div class="psec"><div class="psec-label">Points de vie</div><div class="pgrid3">' +
     pField('PV actuels', 'p-hp', 'current', p.hp.current, false) +
@@ -1164,10 +1199,34 @@ function renderPersonnage() {
     pField('Or (PO)', 'p-gold', 'gold', p.gold, false) +
     '</div></div>';
 
+  var invRows = p.inventory.map(function (it, idx) {
+    var catOptions = INVENTORY_CATEGORIES.map(function (c) {
+      return '<option value="' + c.key + '" ' + (it.category === c.key ? 'selected' : '') + '>' + c.label + '</option>';
+    }).join('');
+    return '<div class="prow" style="flex-wrap:wrap;align-items:flex-start;">' +
+      '<div class="preorder">' +
+        '<div data-action="p-inv-up" data-id="' + it.id + '" style="border-radius:5px 5px 0 0;' + (idx === 0 ? 'opacity:0.3;pointer-events:none;' : '') + '">&#9650;</div>' +
+        '<div data-action="p-inv-down" data-id="' + it.id + '" style="border-radius:0 0 5px 5px;border-top:none;' + (idx === p.inventory.length - 1 ? 'opacity:0.3;pointer-events:none;' : '') + '">&#9660;</div>' +
+      '</div>' +
+      '<input type="text" data-action="p-inv-name" data-id="' + it.id + '" value="' + escapeHtml(it.name) + '" maxlength="' + INVENTORY_NAME_MAX + '" placeholder="Titre" style="flex:1;min-width:120px;height:36px;padding:0 10px;"/>' +
+      '<div class="premove" style="background:rgba(239,68,68,0.15);border-color:rgba(239,68,68,0.4);color:#ef4444;" data-action="p-inv-dec" data-id="' + it.id + '">&minus;</div>' +
+      '<input type="text" inputmode="numeric" pattern="[0-9]*" class="pnum" style="width:52px;height:36px;" value="' + it.qty + '" data-action="p-inv-qty" data-id="' + it.id + '"/>' +
+      '<div class="premove" style="background:rgba(34,197,94,0.15);border-color:rgba(34,197,94,0.4);color:#22c55e;" data-action="p-inv-inc" data-id="' + it.id + '">+</div>' +
+      '<div class="premove" data-action="p-inv-remove" data-id="' + it.id + '">&times;</div>' +
+      '<div style="flex-basis:100%;display:flex;gap:8px;padding-left:36px;box-sizing:border-box;">' +
+        '<select data-action="p-inv-category" data-id="' + it.id + '" style="height:36px;background:var(--bg-deep);border:1px solid rgba(var(--border-tint),0.24);border-radius:8px;color:var(--text-main);font-size:12px;">' + catOptions + '</select>' +
+        '<input type="text" data-action="p-inv-desc" data-id="' + it.id + '" value="' + escapeHtml(it.desc) + '" maxlength="' + INVENTORY_DESC_MAX + '" placeholder="Description (facultative)" style="flex:1;min-width:0;height:36px;padding:0 10px;text-align:left;"/>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+  var inventoryHtml = '<div class="psec"><div class="psec-label">Sac (inventaire)</div>' +
+    (p.inventory.length ? '<div class="pcard">' + invRows + '</div>' : '<div style="font-size:12px;color:var(--text-muted);">Aucun objet.</div>') +
+    '<div class="padd" data-action="p-inv-add">+ Ajouter un objet</div></div>';
+
   document.getElementById('personPanel').innerHTML =
     '<div class="person-title font-cinzel">Personnage — ' + escapeHtml(characterLabel(ui.activeChar)) + '</div>' +
     hpHtml + combatHtml + togglesHtml + attacksHtml + spellLevelsHtml + classResourcesHtml +
-    abilitiesHtml + savingThrowsHtml + skillsHtml + goldHtml;
+    abilitiesHtml + savingThrowsHtml + skillsHtml + goldHtml + inventoryHtml;
 
   bindPersonnageEvents();
 }
@@ -1389,6 +1448,71 @@ function bindPersonnageEvents() {
       p.skills[idx].modifier = clamp(p.skills[idx].modifier - 1, -99, 99);
       saveState(); render();
     });
+  });
+
+  function invItemOf(el) {
+    return p.inventory.find(function (x) { return x.id === el.getAttribute('data-id'); });
+  }
+  panel.querySelectorAll('[data-action="p-inv-name"]').forEach(function (el) {
+    el.addEventListener('input', function () {
+      var it = invItemOf(el);
+      if (it) { it.name = el.value.slice(0, INVENTORY_NAME_MAX); saveState(); }
+    });
+    el.addEventListener('blur', function () {
+      var it = invItemOf(el);
+      if (it && !it.name.trim()) { it.name = 'Objet'; saveState(); render(); }
+    });
+  });
+  panel.querySelectorAll('[data-action="p-inv-desc"]').forEach(function (el) {
+    el.addEventListener('input', function () {
+      var it = invItemOf(el);
+      if (it) { it.desc = el.value.slice(0, INVENTORY_DESC_MAX); saveState(); }
+    });
+  });
+  panel.querySelectorAll('[data-action="p-inv-category"]').forEach(function (el) {
+    el.addEventListener('change', function () {
+      var it = invItemOf(el);
+      if (it && isInventoryCategory(el.value)) { it.category = el.value; saveState(); }
+    });
+  });
+  panel.querySelectorAll('[data-action="p-inv-qty"]').forEach(function (el) {
+    el.addEventListener('change', function () {
+      var it = invItemOf(el);
+      if (it) { it.qty = clamp(toInt(el.value, it.qty), 0, INVENTORY_MAX_QTY); saveState(); render(); }
+    });
+  });
+  ['p-inv-dec', 'p-inv-inc'].forEach(function (action) {
+    panel.querySelectorAll('[data-action="' + action + '"]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var it = invItemOf(el);
+        if (it) { it.qty = clamp(it.qty + (action === 'p-inv-inc' ? 1 : -1), 0, INVENTORY_MAX_QTY); saveState(); render(); }
+      });
+    });
+  });
+  panel.querySelectorAll('[data-action="p-inv-up"]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      var idx = p.inventory.findIndex(function (x) { return x.id === el.getAttribute('data-id'); });
+      if (idx > 0) { var item = p.inventory.splice(idx, 1)[0]; p.inventory.splice(idx - 1, 0, item); saveState(); render(); }
+    });
+  });
+  panel.querySelectorAll('[data-action="p-inv-down"]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      var idx = p.inventory.findIndex(function (x) { return x.id === el.getAttribute('data-id'); });
+      if (idx !== -1 && idx < p.inventory.length - 1) { var item = p.inventory.splice(idx, 1)[0]; p.inventory.splice(idx + 1, 0, item); saveState(); render(); }
+    });
+  });
+  panel.querySelectorAll('[data-action="p-inv-remove"]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      var it = invItemOf(el);
+      if (!it) return;
+      if (!confirm('Supprimer "' + it.name + '" ?')) return;
+      p.inventory.splice(p.inventory.indexOf(it), 1); saveState(); render();
+    });
+  });
+  var invAdd = panel.querySelector('[data-action="p-inv-add"]');
+  if (invAdd) invAdd.addEventListener('click', function () {
+    p.inventory.push({ id: generateAdminId(), name: 'Nouvel objet', desc: '', qty: 1, category: 'divers' });
+    saveState(); render();
   });
 
   panel.querySelectorAll('[data-action="p-gold"]').forEach(function (el) {
@@ -1631,7 +1755,8 @@ function deriveFullProfile(charId) {
     abilityScores: JSON.parse(JSON.stringify(p.abilityScores)),
     savingThrows: JSON.parse(JSON.stringify(p.savingThrows)),
     skills: JSON.parse(JSON.stringify(p.skills)),
-    gold: p.gold
+    gold: p.gold,
+    inventory: JSON.parse(JSON.stringify(p.inventory || []))
   };
 }
 
@@ -2308,7 +2433,11 @@ function doFbSavePersonnage(charId, force) {
     // present sur Firebase plutot que de l'effacer avec ce profil "frais". Meme logique que le
     // portrait ci-dessus.
     var existingProfile = (existingEntry && typeof existingEntry === 'object' && existingEntry.profile && typeof existingEntry.profile === 'object') ? existingEntry.profile : null;
-    if (existingProfile && Array.isArray(existingProfile.inventory)) payload.profile.inventory = existingProfile.inventory;
+    // Depuis que l'outil edite l'inventaire (panneau Personnage, section Sac), c'est celui de l'outil
+    // qui est envoye, le garde-fou de date garantissant qu'il part d'un Charger recent. Seul cas de
+    // repli : jamais synchronise ici (pas de reference) et inventaire local vide alors que Firebase
+    // en a un (entree distante sans savedAt, donc non couverte par le garde-fou) -> on le conserve.
+    if (!baseline && !payload.profile.inventory.length && existingProfile && Array.isArray(existingProfile.inventory)) payload.profile.inventory = existingProfile.inventory;
     return fbSaveCharacterEntry(charId, payload).then(function () {
       if (!state.syncedAt) state.syncedAt = {};
       state.syncedAt[charId] = payload.savedAt;
