@@ -229,6 +229,14 @@ réécriture complète de `innerHTML` à chaque changement (pas de diffing, pas 
    rendu quand `concentrating`) ; le liseret revient sur la carte au blur. Aucun CSS ni modif de
    `updateGrimoireFocusUI` nécessaires — tout est dans le markup de `renderGrimoire()` (variable
    locale `concentrating`).
+   **Ordre des sections** (décembre 2026) : niveaux numériques croissants puis "Classe" en dernier,
+   quel que soit l'ordre du tableau reçu. Un niveau ajouté après coup depuis l'outil admin (Niv. 5
+   poussé après "Classe") apparaissait avant le niveau 5 en mode "Tous" parce que l'affichage suivait
+   l'ordre du tableau. `sortGrimoireSections()` (tri stable, clé `sectionOrderKey()`) est appliqué
+   à l'affichage (`renderGrimoire()`), dans `sanitizeGrimoire()` (donc au chargement de `state` et pour le
+   brouillon de "Gérer le Grimoire") et à `performFbLoad()` ; côté admin `sortSectionsInPlace()` trie à
+   l'ajout d'un niveau, au "Charger" et dans le payload de "Sauvegarder". Test :
+   `tests/grimoire-order.test.js`.
    **Tous et Favoris bornent la chaîne de navigation** des flèches -/+ (août 2026) : la séquence
    complète est `['tous'].concat(grimoireTabs()).concat(['favoris'])` (`grimoireTabs()` renvoie
    les niveaux réels ascendants + `'classe'`). Depuis "Tous", la flèche droite mène au premier

@@ -1107,6 +1107,14 @@
   // Normalise la forme d'un grimoire (sections/sorts), que ce soit au chargement de state ou pour
   // le brouillon de l'éditeur "Paramétrer le Grimoire" — pas d'id sur les sections/sorts (adressage par
   // index dans le tableau), même convention que cantrip-admin.html.
+  // Ordre canonique des sections : niveaux numériques croissants puis "Classe" en dernier. Le tri
+  // est stable ; un niveau ajouté après coup (ex. Niv. 5 sauvegardé après "Classe") ne doit pas
+  // s'afficher après les capacités de classe dans le mode "Tous".
+  function sectionOrderKey(s) { return s && typeof s.level === 'number' ? s.level : 100; }
+  function sortGrimoireSections(sections) {
+    return sections.sort(function (a, b) { return sectionOrderKey(a) - sectionOrderKey(b); });
+  }
+
   function sanitizeGrimoire(g) {
     if (!g || typeof g !== 'object' || !Array.isArray(g.sections)) return cloneDeep(EMPTY_GRIMOIRE);
     g.sections.forEach(function (s) {
@@ -1123,6 +1131,7 @@
         if (typeof sp.note !== 'string') sp.note = '';
       });
     });
+    sortGrimoireSections(g.sections);
     return g;
   }
 
@@ -1730,7 +1739,7 @@
 
     // En recherche ou en mode "Tous"/"Favoris", toutes les sections sont parcourues (dans l'ordre
     // du grimoire, croissant puis "classe") plutôt que la seule section du niveau sélectionné.
-    var allSections = activeSpellbook().sections;
+    var allSections = sortGrimoireSections(activeSpellbook().sections.slice());
     var relevantSections = (searching || mode === 'tous' || mode === 'favoris')
       ? allSections
       : allSections.filter(function (s) { return s.level === mode; });
@@ -4462,6 +4471,7 @@
       var loadedGrimoire = (entry.grimoire && Array.isArray(entry.grimoire.sections)) ? entry.grimoire : null;
       sanitizeProfile(loadedProfile);
       state.characters[charId].savedProfile = loadedProfile;
+      if (loadedGrimoire) sanitizeGrimoire(loadedGrimoire);
       state.characters[charId].grimoire = loadedGrimoire;
       // Rapatrie le portrait distant pour un personnage créé dynamiquement (voir
       // resizeAndCompressPortrait/performFbSave) — sans effet réel pour Calix/Deneor, dont

@@ -786,6 +786,14 @@ function createCharacter() {
 }
 
 function activeSections() { return state[ui.activeChar]; }
+
+// Ordre canonique des sections : niveaux croissants puis "Classe" en dernier. C'est l'ordre du
+// tableau qui est envoye a l'app (mode "Tous"), pas celui des onglets de cet outil.
+function sortSectionsInPlace(sections) {
+  return sections.sort(function (a, b) {
+    return (typeof a.level === 'number' ? a.level : 100) - (typeof b.level === 'number' ? b.level : 100);
+  });
+}
 function personProfile() { return state.profiles[ui.activeChar]; }
 
 function levelOrder(sections) {
@@ -1519,6 +1527,7 @@ document.getElementById('btnAddLevelConfirm').addEventListener('click', function
   var title = document.getElementById('lv_title').value.trim() || ('Niveau ' + v);
   var tag = document.getElementById('lv_tag').value.trim() || ('Niv. ' + v);
   activeSections().push({ title: title, levelTag: tag, level: level, spells: [] });
+  sortSectionsInPlace(activeSections());
   saveState();
   ui.activeLevel = level;
   renderLevelList();
@@ -2251,7 +2260,7 @@ function doFbLoadPersonnage(charId) {
     state.profiles[charId] = loadedProfile;
     // Pas de grimoire enregistre sur Firebase pour ce personnage : on laisse le grimoire actuel de
     // l'outil admin tel quel plutot que de l'effacer.
-    if (entry.grimoire && Array.isArray(entry.grimoire.sections)) state[charId] = entry.grimoire.sections;
+    if (entry.grimoire && Array.isArray(entry.grimoire.sections)) state[charId] = sortSectionsInPlace(entry.grimoire.sections);
     if (!state.syncedAt) state.syncedAt = {};
     state.syncedAt[charId] = typeof entry.savedAt === 'number' ? entry.savedAt : null;
     rememberSyncSignature(charId);
@@ -2327,7 +2336,7 @@ function doFbSavePersonnage(charId, force) {
     var remoteSpellCount = remoteSections.reduce(function (n, sec) { return n + ((sec && sec.spells) ? sec.spells.length : 0); }, 0);
     if (localSpellCount === 0 && remoteSpellCount > 0) return { blocked: true };
     var existingPortrait = (existingEntry && typeof existingEntry === 'object' && typeof existingEntry.portrait === 'string') ? existingEntry.portrait : null;
-    var payload = { profile: deriveFullProfile(charId), grimoire: { sections: JSON.parse(JSON.stringify(state[charId])) }, savedAt: Date.now(), savedFrom: 'admin', portrait: existingPortrait };
+    var payload = { profile: deriveFullProfile(charId), grimoire: { sections: sortSectionsInPlace(JSON.parse(JSON.stringify(state[charId]))) }, savedAt: Date.now(), savedFrom: 'admin', portrait: existingPortrait };
     // Inventaire (onglet "Sac" de l'app) : cet outil ne l'edite pas, on reporte donc celui deja
     // present sur Firebase plutot que de l'effacer avec ce profil "frais". Meme logique que le
     // portrait ci-dessus.
